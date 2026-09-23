@@ -1,15 +1,21 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const { createApiRoutes } = require('./routes/apiRoutes');
+const { createHealthRoutes } = require('./routes/healthRoutes');
+const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 
-const app = express();
+function createApp({ config, authService }) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use(cors({ origin: config.corsOrigin, methods: ['GET', 'POST'], allowedHeaders: ['Content-Type', 'Authorization'] }));
+  app.use(express.json({ limit: '16kb' }));
+  app.use(createHealthRoutes());
+  app.use('/api', createApiRoutes({ authService, jwtSecret: config.jwtSecret }));
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
 
-app.use(helmet());
-app.use(cors());
-app.use(express.json());
-
-app.get('/health', (_request, response) => {
-  response.json({ status: 'ok' });
-});
-
-module.exports = app;
+module.exports = { createApp };

@@ -1,6 +1,7 @@
 require('dotenv').config();
 
-const pool = require('../src/config/database');
+const { createDatabasePool, getDatabaseConfig } = require('../src/config/database');
+const pool = createDatabasePool(getDatabaseConfig(process.env));
 
 async function checkDatabase() {
   try {

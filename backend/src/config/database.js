@@ -1,13 +1,26 @@
 const mysql = require('mysql2/promise');
 
-const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT),
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  waitForConnections: true,
-  connectionLimit: 10,
-});
+function getDatabaseConfig(environment) {
+  return {
+    host: environment.DB_HOST,
+    port: Number(environment.DB_PORT),
+    database: environment.DB_NAME,
+    user: environment.DB_USER,
+    password: environment.DB_PASSWORD,
+  };
+}
 
-module.exports = pool;
+function createDatabasePool(databaseConfig) {
+  return mysql.createPool({
+    host: databaseConfig.host,
+    port: databaseConfig.port,
+    database: databaseConfig.database,
+    user: databaseConfig.user,
+    password: databaseConfig.password,
+    waitForConnections: true,
+    connectionLimit: 10,
+    charset: 'utf8mb4',
+  });
+}
+
+module.exports = { createDatabasePool, getDatabaseConfig };
