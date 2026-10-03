@@ -1,0 +1,18 @@
+.card {
+  background-color: var(--color-card-bg);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.card--padding-sm {
+  padding: 14px 16px;
+}
+
+.card--padding-md {
+  padding: 20px 24px;
+}
+
+.card--padding-lg {
+  padding: 28px 32px;
+}

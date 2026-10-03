@@ -16,7 +16,7 @@ Base inicial do sistema de acompanhamento de casos de sífilis em gestantes.
 ## Configuração local
 
 1. Copie `backend/.env.example` para `backend/.env`.
-2. Preencha `DB_PASSWORD` com a senha local do usuário `vigia_app`.
+2. Preencha `DB_PASSWORD` e `JWT_SECRET` com valores locais seguros. O segredo JWT deve ter ao menos 32 caracteres.
 3. Instale as dependências, caso necessário:
 
    ```powershell
@@ -33,7 +33,9 @@ Base inicial do sistema de acompanhamento de casos de sífilis em gestantes.
    npm run db:check
    ```
 
-5. Inicie a API:
+5. Execute a migration `backend/db/migrations/001_create_roles_and_users.sql` uma única vez no banco de desenvolvimento. Ela cria os perfis e as tabelas de autenticação, sem criar usuários ou senhas padrão.
+
+6. Inicie a API:
 
    ```powershell
    npm run dev
@@ -41,13 +43,21 @@ Base inicial do sistema de acompanhamento de casos de sífilis em gestantes.
 
 A API responde em `http://localhost:3001/health`.
 
+## API
+
+- `GET /health`: disponibilidade da API;
+- `POST /api/auth/login`: recebe `email` e `senha`, emitindo um JWT para credenciais válidas;
+- `GET /api/auth/me`: retorna os dados seguros do usuário autenticado com `Authorization: Bearer <token>`.
+
+Tokens ausentes, inválidos ou expirados retornam `401`. O middleware reutilizável de autorização retorna `403` para perfis não permitidos.
+
 ## Execução com Docker
 
 O projeto usa o contêiner MySQL já criado (`DB-VigiaSifilis`). O Docker Compose
 publica somente a API e a interface; ele não recria, altera ou remove o banco.
 
 1. Copie `.env.docker.example` para `.env.docker`.
-2. Informe em `DB_PASSWORD` a senha do usuário `vigia_app`.
+2. Informe `DB_PASSWORD` e `JWT_SECRET` no arquivo local. Não versione esses valores.
 3. No diretório raiz, execute:
 
    ```powershell
