@@ -94,4 +94,50 @@ export const initialCasoData = {
       },
     ],
   },
+  seguimento: {
+    classificacaoTratamento: 'ADEQUADO', // 'ADEQUADO' | 'INADEQUADO' | 'NÃO REALIZADO'
+    vdrlMensal: [
+      {
+        id: 1,
+        numero: 1,
+        rotulo: '1º VDRL',
+        data: '15/09/2026',
+        titulacao: '1:16',
+        status: 'Realizado',
+      },
+      {
+        id: 2,
+        numero: 2,
+        rotulo: '2º VDRL',
+        data: '',
+        titulacao: '',
+        status: 'Pendente',
+      },
+      {
+        id: 3,
+        numero: 3,
+        rotulo: '3º VDRL',
+        data: '',
+        titulacao: '',
+        status: 'Pendente',
+      },
+      {
+        id: 4,
+        numero: 4,
+        rotulo: '4º VDRL',
+        data: '',
+        titulacao: '',
+        status: 'Pendente',
+      },
+      {
+        id: 5,
+        numero: 5,
+        rotulo: '5º VDRL',
+        data: '',
+        titulacao: '',
+        status: 'Pendente',
+      },
+    ],
+  },
 };
+
