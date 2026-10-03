@@ -560,12 +560,228 @@
   max-width: 450px;
 }
 
+/* Card Header com Ação */
+.card-header-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.card-header-with-action .section-title {
+  margin-bottom: 0;
+}
+
+.card-header-block {
+  margin-bottom: 20px;
+}
+
+.card-header-block .section-title {
+  margin-bottom: 4px;
+}
+
+/* Seguimento Tab */
+.seguimento-title-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.vdrl-referencia-pill {
+  background-color: #FDF2F8;
+  color: var(--color-primary-pink);
+  border: 1px solid #FBCFE8;
+  border-radius: var(--border-radius-pill);
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Alerta interativo de exames para seguimento */
+.alert-content-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.alert-link-btn {
+  background: none;
+  border: none;
+  color: var(--color-primary-pink);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.alert-link-btn:hover {
+  color: var(--color-primary-pink-hover);
+}
+
+/* Classificação do Tratamento - Cards Selecionáveis */
+.classificacao-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.classificacao-option-card {
+  background-color: #F9FAFB;
+  border: 2px solid #E5E7EB;
+  border-radius: var(--border-radius-md);
+  padding: 18px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.classificacao-option-card:hover {
+  border-color: #CBD5E1;
+  background-color: #FFFFFF;
+}
+
+.classificacao-option-card--selected {
+  border-color: var(--color-primary-pink);
+  background-color: #FFF5F8;
+  box-shadow: 0 0 0 1px var(--color-primary-pink);
+}
+
+.classificacao-option-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.option-check-indicator {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-primary-pink);
+}
+
+.classificacao-option-desc {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* VDRL Form & Table */
+.vdrl-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.vdrl-table-container {
+  overflow-x: auto;
+  border-radius: var(--border-radius-md);
+  border: 1px solid #E5E7EB;
+  margin-bottom: 16px;
+  background-color: #FFFFFF;
+}
+
+.vdrl-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.vdrl-table th {
+  background-color: #F9FAFB;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.vdrl-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #F3F4F6;
+  vertical-align: middle;
+}
+
+.vdrl-table-row:last-child td {
+  border-bottom: none;
+}
+
+.vdrl-col-rotulo {
+  white-space: nowrap;
+}
+
+.vdrl-rotulo-badge {
+  font-weight: 700;
+  color: var(--color-text-title);
+  font-size: 0.875rem;
+}
+
+.vdrl-input-date,
+.vdrl-input-titulacao {
+  width: 100%;
+  max-width: 260px;
+  padding: 8px 12px;
+  border: 1px solid #D1D5DB;
+  border-radius: var(--border-radius-sm);
+  font-size: 0.875rem;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.vdrl-input-date:focus,
+.vdrl-input-titulacao:focus {
+  border-color: var(--color-primary-pink);
+  box-shadow: 0 0 0 2px rgba(224, 62, 123, 0.15);
+}
+
+.vdrl-col-status {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.vdrl-alert-info {
+  margin-top: 10px;
+  margin-bottom: 20px;
+}
+
+.seguimento-actions-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.seguimento-actions-bar button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seguimento-success-alert {
+  margin-bottom: 20px;
+}
+
 /* Responsive adjustments */
 @media (max-width: 1100px) {
   .caso-content-grid,
   .resumo-grid,
   .exames-grid,
-  .parceria-grid {
+  .parceria-grid,
+  .classificacao-options-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -575,3 +791,4 @@
     grid-template-columns: 1fr;
   }
 }
+
