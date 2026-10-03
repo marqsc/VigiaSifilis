@@ -14,6 +14,9 @@ import {
   Clock,
   History,
   AlertTriangle,
+  FlaskConical,
+  Save,
+  CheckCircle2,
 } from 'lucide-react';
 import './CasoDetalhes.css';
 
@@ -22,16 +25,55 @@ export default function CasoDetalhes() {
   const [activeTab, setActiveTab] = useState('tratamento');
   const [isModalDoseOpen, setIsModalDoseOpen] = useState(false);
   const [isModalBuscaOpen, setIsModalBuscaOpen] = useState(false);
+  const [seguimentoForm, setSeguimentoForm] = useState(initialCasoData.seguimento);
+  const [feedbackSeguimento, setFeedbackSeguimento] = useState(false);
 
   const tabs = [
     { id: 'resumo', label: 'Resumo' },
     { id: 'tratamento', label: 'Tratamento' },
+    { id: 'seguimento', label: 'Seguimento' },
     { id: 'exames', label: 'Exames' },
     { id: 'parceria', label: 'Parceria' },
     { id: 'pendencias', label: 'Pendências e busca ativa' },
     { id: 'desfecho', label: 'Desfecho e RN' },
     { id: 'historico', label: 'Histórico' },
   ];
+
+  // Handlers para o Seguimento (VDRL mensal e Classificação do Tratamento)
+  function handleVdrlChange(index, campo, valor) {
+    setSeguimentoForm((prev) => {
+      const novosVdrls = prev.vdrlMensal.map((v, i) => {
+        if (i === index) {
+          const atualizado = { ...v, [campo]: valor };
+          const temData = (campo === 'data' ? valor : atualizado.data).trim() !== '';
+          const temTitulacao = (campo === 'titulacao' ? valor : atualizado.titulacao).trim() !== '';
+          atualizado.status = temData && temTitulacao ? 'Realizado' : 'Pendente';
+          return atualizado;
+        }
+        return v;
+      });
+      return { ...prev, vdrlMensal: novosVdrls };
+    });
+  }
+
+  function handleClassificacaoChange(classificacao) {
+    setSeguimentoForm((prev) => ({
+      ...prev,
+      classificacaoTratamento: classificacao,
+    }));
+  }
+
+  function handleSalvarSeguimento(e) {
+    if (e) e.preventDefault();
+    setCaso((prev) => ({
+      ...prev,
+      seguimento: seguimentoForm,
+    }));
+    setFeedbackSeguimento(true);
+    setTimeout(() => {
+      setFeedbackSeguimento(false);
+    }, 4000);
+  }
 
   // Handler para salvar aplicação de dose via Pop-up Modal
   function handleSalvarDose({ doseId, dataAplicacao, unidade, responsavel, reiniciado, justificativaReinicio }) {
@@ -148,6 +190,17 @@ export default function CasoDetalhes() {
               <Badge variant="success">Sem pendências ativas</Badge>
             )}
             <Badge variant="neutral">Esquema: {caso.tratamento.esquemaPrescrito}</Badge>
+            <Badge
+              variant={
+                caso.seguimento?.classificacaoTratamento === 'ADEQUADO'
+                  ? 'success'
+                  : caso.seguimento?.classificacaoTratamento === 'INADEQUADO'
+                  ? 'warning'
+                  : 'neutral'
+              }
+            >
+              Tratamento: {caso.seguimento?.classificacaoTratamento || 'Não classificado'}
+            </Badge>
           </div>
         </Card>
       </section>
@@ -387,7 +440,207 @@ export default function CasoDetalhes() {
                 </div>
               </div>
             </Card>
+
+            <Card padding="lg">
+              <div className="card-header-with-action">
+                <h3 className="section-title">
+                  <FlaskConical size={18} /> Seguimento e Controle de Cura (VDRL)
+                </h3>
+                <Button variant="outline" size="sm" onClick={() => setActiveTab('seguimento')}>
+                  Abrir Seguimento →
+                </Button>
+              </div>
+              <div className="info-two-col">
+                <div className="info-field">
+                  <span className="info-label">Classificação do Tratamento</span>
+                  <span className="info-value">
+                    <Badge
+                      variant={
+                        caso.seguimento?.classificacaoTratamento === 'ADEQUADO'
+                          ? 'success'
+                          : caso.seguimento?.classificacaoTratamento === 'INADEQUADO'
+                          ? 'warning'
+                          : 'neutral'
+                      }
+                    >
+                      {caso.seguimento?.classificacaoTratamento || 'Não classificado'}
+                    </Badge>
+                  </span>
+                </div>
+                <div className="info-field">
+                  <span className="info-label">Controles Realizados</span>
+                  <span className="info-value">
+                    {caso.seguimento?.vdrlMensal?.filter((v) => v.status === 'Realizado').length || 0} de 5 VDRLs
+                  </span>
+                </div>
+                <div className="info-field" style={{ gridColumn: 'span 2' }}>
+                  <span className="info-label">Último VDRL de Controle</span>
+                  <span className="info-value">
+                    {(() => {
+                      const realizados = (caso.seguimento?.vdrlMensal || []).filter((v) => v.status === 'Realizado');
+                      if (realizados.length > 0) {
+                        const ult = realizados[realizados.length - 1];
+                        return `${ult.rotulo}: ${ult.titulacao} (${ult.data})`;
+                      }
+                      return 'Nenhum controle mensal registrado até o momento';
+                    })()}
+                  </span>
+                </div>
+              </div>
+            </Card>
           </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* ABA: SEGUIMENTO (VDRL mensal de controle e Classificação)     */}
+      {/* ============================================================== */}
+      {activeTab === 'seguimento' && (
+        <div className="tab-pane">
+          {feedbackSeguimento && (
+            <AlertBox variant="success" className="seguimento-success-alert">
+              Dados do seguimento e classificação do tratamento salvos com sucesso!
+            </AlertBox>
+          )}
+
+          {/* Card 1: Classificação do Tratamento informada pelo usuário */}
+          <Card padding="lg">
+            <div className="card-header-block">
+              <h3 className="section-title">
+                <CheckCircle2 size={20} /> Classificação do Tratamento Materno
+              </h3>
+              <p className="section-subtitle">
+                Informe a classificação do tratamento da gestante conforme critérios do Ministério da Saúde:
+              </p>
+            </div>
+
+            <div className="classificacao-options-grid">
+              {[
+                {
+                  id: 'ADEQUADO',
+                  label: 'ADEQUADO',
+                  badgeVariant: 'success',
+                  desc: 'Completo com Penicilina Benzatina na dosagem correta para a fase clínica, finalizado pelo menos 30 dias antes do parto e respeitando os intervalos recomendados (7 a 9 dias).',
+                },
+                {
+                  id: 'INADEQUADO',
+                  label: 'INADEQUADO',
+                  badgeVariant: 'warning',
+                  desc: 'Tratamento com outro antibiótico, doses incompletas, intervalo extrapolado sem reinício, ou iniciado há menos de 30 dias do parto.',
+                },
+                {
+                  id: 'NÃO REALIZADO',
+                  label: 'NÃO REALIZADO',
+                  badgeVariant: 'neutral',
+                  desc: 'Gestante não realizou tratamento medicamentoso para a infecção por sífilis.',
+                },
+              ].map((opt) => {
+                const isSelected = seguimentoForm.classificacaoTratamento === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`classificacao-option-card ${
+                      isSelected ? 'classificacao-option-card--selected' : ''
+                    }`}
+                    onClick={() => handleClassificacaoChange(opt.id)}
+                  >
+                    <div className="classificacao-option-header">
+                      <Badge variant={opt.badgeVariant}>{opt.label}</Badge>
+                      {isSelected && <span className="option-check-indicator">✓ Selecionado</span>}
+                    </div>
+                    <p className="classificacao-option-desc">{opt.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Card 2: Lançamento de VDRL Mensal de Controle na Gestação */}
+          <Card padding="lg">
+            <div className="card-header-block">
+              <div className="seguimento-title-wrapper">
+                <h3 className="section-title">
+                  <FlaskConical size={20} /> Seguimento: VDRL Mensal de Controle na Gestação
+                </h3>
+                <span className="vdrl-referencia-pill">
+                  Diagnóstico inicial: {caso.diagnostico.testeNaoTreponemico.titulacao} ({caso.diagnostico.testeNaoTreponemico.data})
+                </span>
+              </div>
+              <p className="section-subtitle">
+                Lance os testes não treponêmicos (VDRL/RPR) mensais para avaliar o controle de cura e a queda da titulação até o parto.
+              </p>
+            </div>
+
+            <form onSubmit={handleSalvarSeguimento} className="vdrl-form">
+              <div className="vdrl-table-container">
+                <table className="vdrl-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '130px' }}>Exame</th>
+                      <th style={{ width: '220px' }}>Data do Teste</th>
+                      <th>Titulação</th>
+                      <th style={{ width: '130px', textAlign: 'right' }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {seguimentoForm.vdrlMensal.map((item, index) => (
+                      <tr key={item.id} className="vdrl-table-row">
+                        <td className="vdrl-col-rotulo">
+                          <span className="vdrl-rotulo-badge">{item.rotulo}</span>
+                        </td>
+                        <td className="vdrl-col-data">
+                          <input
+                            type="text"
+                            placeholder="DD/MM/AAAA"
+                            className="form-input vdrl-input-date"
+                            value={item.data}
+                            onChange={(e) => handleVdrlChange(index, 'data', e.target.value)}
+                          />
+                        </td>
+                        <td className="vdrl-col-titulacao">
+                          <input
+                            type="text"
+                            placeholder="Ex: 1:16 ou Não reagente"
+                            list={`titulacao-options-${index}`}
+                            className="form-input vdrl-input-titulacao"
+                            value={item.titulacao}
+                            onChange={(e) => handleVdrlChange(index, 'titulacao', e.target.value)}
+                          />
+                          <datalist id={`titulacao-options-${index}`}>
+                            <option value="Não reagente" />
+                            <option value="1:1" />
+                            <option value="1:2" />
+                            <option value="1:4" />
+                            <option value="1:8" />
+                            <option value="1:16" />
+                            <option value="1:32" />
+                            <option value="1:64" />
+                            <option value="1:128" />
+                          </datalist>
+                        </td>
+                        <td className="vdrl-col-status">
+                          <Badge variant={item.status === 'Realizado' ? 'success' : 'neutral'}>
+                            {item.status}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <AlertBox variant="info" className="vdrl-alert-info">
+                Critério de resposta imunológica adequada: queda de no mínimo 2 diluições na titulação em até 3 meses após o término do tratamento (ex: de 1:32 para 1:8).
+              </AlertBox>
+
+              <div className="seguimento-actions-bar">
+                <Button variant="primary" type="submit">
+                  <Save size={16} /> Salvar dados do seguimento
+                </Button>
+              </div>
+            </form>
+          </Card>
         </div>
       )}
 
@@ -443,7 +696,16 @@ export default function CasoDetalhes() {
               </div>
 
               <AlertBox variant="info" className="exame-alert">
-                Para seguimento da gestante, o teste não treponêmico deve ser repetido mensalmente até o parto.
+                <div className="alert-content-row">
+                  <span>Para seguimento da gestante, o teste não treponêmico deve ser repetido mensalmente até o parto.</span>
+                  <button
+                    type="button"
+                    className="alert-link-btn"
+                    onClick={() => setActiveTab('seguimento')}
+                  >
+                    Lançar controles na aba Seguimento →
+                  </button>
+                </div>
               </AlertBox>
             </Card>
           </div>
