@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import CasoDetalhes from '../pages/CasoDetalhes/CasoDetalhes';
+import Administracao from '../pages/Administracao/Administracao';
 
 export default function AppRoutes() {
   return (
@@ -41,7 +42,7 @@ export default function AppRoutes() {
           path="/administracao"
           element={
             <AppLayout>
-              <Navigate to="/casos/VS-0251" replace />
+              <Administracao />
             </AppLayout>
           }
         />
