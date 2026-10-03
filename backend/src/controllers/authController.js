@@ -1,4 +1,6 @@
 const { InvalidCredentialsError } = require('../services/authService');
+const { EVENTOS } = require('../services/auditoriaService');
+
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function isValidLogin(body) {
@@ -7,14 +9,35 @@ function isValidLogin(body) {
     && Buffer.byteLength(body.senha, 'utf8') > 0 && Buffer.byteLength(body.senha, 'utf8') <= 72;
 }
 
-function createAuthController(authService) {
+function createAuthController(authService, auditoriaService) {
   return {
     async login(request, response, next) {
       if (!isValidLogin(request.body)) return response.status(400).json({ erro: 'Dados de login inválidos.' });
+      const email = request.body.email.trim().toLowerCase();
       try {
-        return response.status(200).json(await authService.login({ email: request.body.email.trim().toLowerCase(), senha: request.body.senha }));
+        const resultado = await authService.login({ email, senha: request.body.senha });
+
+        await auditoriaService.registrarEvento({
+          usuarioId: resultado.usuario.id,
+          entidade: 'Usuario',
+          entidadeId: resultado.usuario.id,
+          acao: EVENTOS.LOGIN_SUCCESS,
+          request,
+        });
+
+        return response.status(200).json(resultado);
       } catch (error) {
-        if (error instanceof InvalidCredentialsError) return response.status(401).json({ erro: 'Credenciais inválidas.' });
+        if (error instanceof InvalidCredentialsError) {
+          await auditoriaService.registrarEvento({
+            usuarioId: null,
+            entidade: 'Usuario',
+            entidadeId: null,
+            acao: EVENTOS.LOGIN_FAILURE,
+            detalhes: { email },
+            request,
+          });
+          return response.status(401).json({ erro: 'Credenciais inválidas.' });
+        }
         return next(error);
       }
     },

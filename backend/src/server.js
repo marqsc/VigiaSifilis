@@ -9,7 +9,7 @@ const { createAuthService } = require('./services/authService');
 const config = loadConfig();
 const pool = createDatabasePool(config.db);
 const authService = createAuthService({ userRepository: createUserRepository(pool), jwtSecret: config.jwtSecret, jwtExpiresIn: config.jwtExpiresIn });
-const app = createApp({ config, authService });
+const app = createApp({ config, authService, pool });
 
 const server = app.listen(config.port, () => {
   console.log(`VigiaSifilis API listening on port ${config.port}`);

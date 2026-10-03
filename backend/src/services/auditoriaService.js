@@ -1,0 +1,39 @@
+const EVENTOS = {
+  LOGIN_SUCCESS: 'LOGIN_SUCCESS',
+  LOGIN_FAILURE: 'LOGIN_FAILURE',
+  LOGOUT: 'LOGOUT',
+  USER_CREATED: 'USER_CREATED',
+  USER_UPDATED: 'USER_UPDATED',
+  USER_ACTIVATED: 'USER_ACTIVATED',
+  USER_DEACTIVATED: 'USER_DEACTIVATED',
+  USER_UNIT_LINKED: 'USER_UNIT_LINKED',
+  USER_UNIT_UNLINKED: 'USER_UNIT_UNLINKED',
+  ACCESS_DENIED: 'ACCESS_DENIED',
+};
+
+function createAuditoriaService({ auditoriaRepository }) {
+
+  async function registrarEvento({ usuarioId, entidade, entidadeId, acao, detalhes, request }) {
+    if (!Object.values(EVENTOS).includes(acao)) {
+      console.warn(`[auditoria] evento nao catalogado: ${acao}`);
+    }
+
+    const ipOrigem = request
+      ? (request.get?.('x-forwarded-for') || request.socket?.remoteAddress || null)
+      : null;
+
+    try {
+      await auditoriaRepository.registrar({ usuarioId, entidade, entidadeId, acao, detalhes, ipOrigem });
+    } catch (erro) {
+      console.error('[auditoria] falha ao registrar evento', { acao, entidade, erro: erro.message });
+    }
+  }
+
+  async function listarHistorico(filtros) {
+    return auditoriaRepository.listar(filtros);
+  }
+
+  return { registrarEvento, listarHistorico };
+}
+
+module.exports = { createAuditoriaService, EVENTOS };
