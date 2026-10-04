@@ -1,4 +1,4 @@
-const { toAcompanhamento, ACOMPANHAMENTO_FIELDS } = require('../models/acompanhamento');
+const { toAcompanhamento, ACOMPANHAMENTO_FIELDS, ACOMPANHAMENTO_WRITABLE_FIELDS } = require('../models/acompanhamento');
 
 const COLUMNS = Object.values(ACOMPANHAMENTO_FIELDS);
 const SELECT = `SELECT id, ${COLUMNS.join(', ')} FROM acompanhamentos`;
@@ -14,8 +14,8 @@ function createAcompanhamentoRepository(pool) {
       return toAcompanhamento(rows[0]);
     },
     async create({ casoId, ...values }) {
-      const fields = Object.keys(values).filter((field) => Object.hasOwn(ACOMPANHAMENTO_FIELDS, field));
-      const columns = ['caso_id', ...fields.map((field) => ACOMPANHAMENTO_FIELDS[field])];
+      const fields = Object.keys(values).filter((field) => Object.hasOwn(ACOMPANHAMENTO_WRITABLE_FIELDS, field));
+      const columns = ['caso_id', ...fields.map((field) => ACOMPANHAMENTO_WRITABLE_FIELDS[field])];
       const params = [casoId, ...fields.map((field) => values[field])];
       const [result] = await pool.execute(
         `INSERT INTO acompanhamentos (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, params
@@ -23,9 +23,9 @@ function createAcompanhamentoRepository(pool) {
       return this.findById(result.insertId);
     },
     async update(id, values) {
-      const fields = Object.keys(values).filter((field) => Object.hasOwn(ACOMPANHAMENTO_FIELDS, field) && field !== 'casoId');
+      const fields = Object.keys(values).filter((field) => Object.hasOwn(ACOMPANHAMENTO_WRITABLE_FIELDS, field) && field !== 'casoId');
       if (!fields.length) return this.findById(id);
-      const assignments = fields.map((field) => `${ACOMPANHAMENTO_FIELDS[field]} = ?`).join(', ');
+      const assignments = fields.map((field) => `${ACOMPANHAMENTO_WRITABLE_FIELDS[field]} = ?`).join(', ');
       await pool.execute(`UPDATE acompanhamentos SET ${assignments} WHERE id = ?`, [...fields.map((field) => values[field]), id]);
       return this.findById(id);
     },

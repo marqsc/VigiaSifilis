@@ -28,6 +28,10 @@ const FIELDS = {
   atualizadoEm: 'atualizado_em',
 };
 
+const WRITABLE_FIELDS = Object.fromEntries(
+  Object.entries(FIELDS).filter(([field]) => field !== 'criadoEm' && field !== 'atualizadoEm')
+);
+
 function toAcompanhamento(row) {
   if (!row) return null;
   return Object.fromEntries(Object.entries(FIELDS).map(([modelField, column]) => [
@@ -36,4 +40,8 @@ function toAcompanhamento(row) {
   ]).concat([['id', row.id]]));
 }
 
-module.exports = { toAcompanhamento, ACOMPANHAMENTO_FIELDS: FIELDS };
+module.exports = {
+  toAcompanhamento,
+  ACOMPANHAMENTO_FIELDS: FIELDS,
+  ACOMPANHAMENTO_WRITABLE_FIELDS: WRITABLE_FIELDS,
+};

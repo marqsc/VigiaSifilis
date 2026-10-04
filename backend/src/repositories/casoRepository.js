@@ -34,10 +34,23 @@ function createCasoRepository(pool) {
       );
       return findById(result.insertId);
     },
-    async update(id, { semanasGestacionais, statusAcompanhamento }) {
+    async update(id, values = {}) {
+      const assignments = [];
+      const params = [];
+
+      if (Object.hasOwn(values, 'semanasGestacionais') && values.semanasGestacionais !== undefined) {
+        assignments.push('semanas_gestacionais = ?');
+        params.push(values.semanasGestacionais ?? null);
+      }
+      if (Object.hasOwn(values, 'statusAcompanhamento') && values.statusAcompanhamento !== undefined) {
+        assignments.push('status_acompanhamento = ?');
+        params.push(values.statusAcompanhamento);
+      }
+      if (!assignments.length) return findById(id);
+
       await pool.execute(
-        'UPDATE casos SET semanas_gestacionais = ?, status_acompanhamento = ? WHERE id = ?',
-        [semanasGestacionais ?? null, statusAcompanhamento, id]
+        `UPDATE casos SET ${assignments.join(', ')} WHERE id = ?`,
+        [...params, id]
       );
       return findById(id);
     },
