@@ -7,7 +7,7 @@ function createAuditoriaRoutes({ auditoriaController, authenticate }) {
   router.get(
     '/',
     authenticate,
-    authorize('Administrador', 'Vigilância Epidemiológica'),
+    authorize('ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA'),
     auditoriaController.listar
   );
 

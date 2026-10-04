@@ -9,7 +9,12 @@ const { createAuthService, hashPassword } = require('../src/services/authService
 
 const config = { corsOrigin: 'http://localhost:3000', jwtSecret: 'segredo-de-teste-com-mais-de-trinta-e-dois-caracteres', jwtExpiresIn: '8h' };
 const safeUser = { id: 1, nome: 'Usuário de teste', email: 'usuario@exemplo.com', perfil: 'VIGILANCIA_EPIDEMIOLOGICA' };
-const auditPool = { async execute() { return [{ insertId: 1 }]; } };
+const auditPool = {
+  async execute() { return [{ insertId: 1 }]; },
+  async query(sql) {
+    return sql.includes('COUNT(*)') ? [[{ total: 0 }]] : [[]];
+  },
+};
 
 async function createTestApp() {
   const senhaHash = await bcrypt.hash('Senha-ficticia-123', 10);
@@ -78,4 +83,41 @@ test('authorization middleware returns 403 for a disallowed profile', () => {
   const response = { status(code) { status = code; return this; }, json() { return this; } };
   middleware({ auth: { perfil: 'PROFISSIONAL_UNIDADE' } }, response, () => assert.fail('não deveria permitir'));
   assert.equal(status, 403);
+});
+
+test('auditoria only allows administrator and epidemiological surveillance profiles', async () => {
+  const app = await createTestApp();
+  const profiles = [
+    { perfil: 'ADMINISTRADOR', expectedStatus: 200 },
+    { perfil: 'VIGILANCIA_EPIDEMIOLOGICA', expectedStatus: 200 },
+    { perfil: 'PROFISSIONAL_UNIDADE', expectedStatus: 403 },
+  ];
+
+  for (const { perfil, expectedStatus } of profiles) {
+    const token = jwt.sign({ perfil }, config.jwtSecret, {
+      subject: '1', algorithm: 'HS256', expiresIn: '8h',
+    });
+    const response = await request(app, '/api/auditoria', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    assert.equal(response.status, expectedStatus, `perfil ${perfil}`);
+    if (expectedStatus === 403) {
+      assert.deepEqual(await response.json(), { erro: 'Acesso não autorizado.' });
+    }
+  }
+});
+
+test('a profile claim changed after signing does not grant access to another profile', async () => {
+  const app = await createTestApp();
+  const token = jwt.sign({ perfil: 'PROFISSIONAL_UNIDADE' }, config.jwtSecret, {
+    subject: '1', algorithm: 'HS256', expiresIn: '8h',
+  });
+  const [header, payload, signature] = token.split('.');
+  const changedPayload = Buffer.from(JSON.stringify({ sub: '1', perfil: 'ADMINISTRADOR' })).toString('base64url');
+  const response = await request(app, '/api/auditoria', {
+    headers: { authorization: `Bearer ${header}.${changedPayload}.${signature}` },
+  });
+
+  assert.equal(response.status, 401);
 });
