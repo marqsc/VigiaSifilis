@@ -2,11 +2,18 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import CasoDetalhes from '../pages/CasoDetalhes/CasoDetalhes';
 import Administracao from '../pages/Administracao/Administracao';
+import Login from '../pages/Login/Login';
+import ProtectedRoute from '../components/auth/ProtectedRoute';
+
+function PrivateLayout({ children }) {
+  return <ProtectedRoute><AppLayout>{children}</AppLayout></ProtectedRoute>;
+}
 
 export default function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/login" element={<Login />} />
         {/* Redirecionamento da raiz para a tela do caso em desenvolvimento */}
         <Route path="/" element={<Navigate to="/casos/VS-0251" replace />} />
         <Route path="/casos" element={<Navigate to="/casos/VS-0251" replace />} />
@@ -15,9 +22,9 @@ export default function AppRoutes() {
         <Route
           path="/casos/:id"
           element={
-            <AppLayout>
+            <PrivateLayout>
               <CasoDetalhes />
-            </AppLayout>
+            </PrivateLayout>
           }
         />
 
@@ -25,25 +32,25 @@ export default function AppRoutes() {
         <Route
           path="/pendencias"
           element={
-            <AppLayout>
+            <PrivateLayout>
               <Navigate to="/casos/VS-0251" replace />
-            </AppLayout>
+            </PrivateLayout>
           }
         />
         <Route
           path="/novo-caso"
           element={
-            <AppLayout>
+            <PrivateLayout>
               <Navigate to="/casos/VS-0251" replace />
-            </AppLayout>
+            </PrivateLayout>
           }
         />
         <Route
           path="/administracao"
           element={
-            <AppLayout>
+            <PrivateLayout>
               <Administracao />
-            </AppLayout>
+            </PrivateLayout>
           }
         />
 
