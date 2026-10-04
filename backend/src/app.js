@@ -9,7 +9,14 @@ function createApp({ config, authService, pool }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(cors({ origin: config.corsOrigin, methods: ['GET', 'POST'], allowedHeaders: ['Content-Type', 'Authorization'] }));
+  app.use(cors({
+    origin(origin, callback) {
+      if (!origin || origin === config.corsOrigin) return callback(null, true);
+      return callback(null, false);
+    },
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  }));
   app.use(express.json({ limit: '16kb' }));
   app.use(createHealthRoutes());
   app.use('/api', createApiRoutes({ authService, jwtSecret: config.jwtSecret, pool })); // NOVO: + pool

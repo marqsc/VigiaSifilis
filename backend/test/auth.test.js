@@ -9,6 +9,7 @@ const { createAuthService, hashPassword } = require('../src/services/authService
 
 const config = { corsOrigin: 'http://localhost:3000', jwtSecret: 'segredo-de-teste-com-mais-de-trinta-e-dois-caracteres', jwtExpiresIn: '8h' };
 const safeUser = { id: 1, nome: 'Usuário de teste', email: 'usuario@exemplo.com', perfil: 'VIGILANCIA_EPIDEMIOLOGICA' };
+const auditPool = { async execute() { return [{ insertId: 1 }]; } };
 
 async function createTestApp() {
   const senhaHash = await bcrypt.hash('Senha-ficticia-123', 10);
@@ -16,7 +17,7 @@ async function createTestApp() {
     async findActiveByEmail(email) { return email === safeUser.email ? { ...safeUser, senhaHash, ativo: true } : null; },
     async findActiveById(id) { return String(id) === '1' ? { ...safeUser, senhaHash, ativo: true } : null; },
   };
-  return createApp({ config, authService: createAuthService({ userRepository: repository, jwtSecret: config.jwtSecret, jwtExpiresIn: config.jwtExpiresIn }) });
+  return createApp({ config, pool: auditPool, authService: createAuthService({ userRepository: repository, jwtSecret: config.jwtSecret, jwtExpiresIn: config.jwtExpiresIn }) });
 }
 
 async function request(app, path, options = {}) {
@@ -35,6 +36,7 @@ test('login emits JWT and only safe user fields', async () => {
   const body = await response.json();
   assert.equal(typeof body.token, 'string');
   assert.deepEqual(body.usuario, safeUser);
+  assert.equal(body.usuario.senhaHash, undefined);
 });
 
 test('invalid login, missing token and invalid token return the specified failures', async () => {
@@ -43,8 +45,20 @@ test('invalid login, missing token and invalid token return the specified failur
   assert.equal(invalid.status, 401);
   const missing = await request(app, '/api/auth/me');
   assert.equal(missing.status, 401);
+  const invalidToken = await request(app, '/api/auth/me', { headers: { authorization: 'Bearer token-inválido' } });
+  assert.equal(invalidToken.status, 401);
   const malformed = await request(app, '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'inválido', senha: '' }) });
   assert.equal(malformed.status, 400);
+});
+
+test('CORS allows only the configured local frontend origin', async () => {
+  const response = await request(await createTestApp(), '/health', { headers: { origin: config.corsOrigin } });
+  assert.equal(response.headers.get('access-control-allow-origin'), config.corsOrigin);
+});
+
+test('CORS omits the allow-origin header for an unauthorized origin', async () => {
+  const response = await request(await createTestApp(), '/health', { headers: { origin: 'http://origem-nao-autorizada.local' } });
+  assert.equal(response.headers.has('access-control-allow-origin'), false);
 });
 
 test('authenticated user can read own safe data and BCrypt protects passwords', async () => {
