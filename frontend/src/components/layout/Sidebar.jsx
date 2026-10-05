@@ -1,14 +1,23 @@
-import { NavLink } from 'react-router-dom';
-import { LayoutGrid, Users, PlusCircle, UserCog, Shield } from 'lucide-react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { LayoutGrid, Users, PlusCircle, UserCog, Shield, LogOut } from 'lucide-react';
+import { clearSession, getSession } from '../../services/auth';
 import './Sidebar.css';
 
 export default function Sidebar() {
+  const navigate = useNavigate();
+  const session = getSession();
+  const usuario = session?.usuario;
   const navItems = [
     { to: '/pendencias', label: 'Pendências', icon: LayoutGrid },
     { to: '/casos/VS-0251', label: 'Casos', icon: Users, matchPrefix: '/casos' },
     { to: '/novo-caso', label: 'Novo caso', icon: PlusCircle },
     { to: '/administracao', label: 'Administração', icon: UserCog },
   ];
+
+  const handleLogout = () => {
+    clearSession();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <aside className="sidebar">
@@ -41,8 +50,12 @@ export default function Sidebar() {
       </nav>
 
       <div className="sidebar__footer">
-        <div className="sidebar__user-name">Mariana Costa</div>
-        <div className="sidebar__user-role">VIEP Central · Administradora</div>
+        <div className="sidebar__user-name">{usuario?.nome || 'Usuário autenticado'}</div>
+        <div className="sidebar__user-role">{usuario?.perfil || 'Perfil não informado'}</div>
+        <button className="sidebar__logout" type="button" onClick={handleLogout}>
+          <LogOut size={18} aria-hidden="true" />
+          <span>Sair</span>
+        </button>
       </div>
     </aside>
   );
