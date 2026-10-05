@@ -6,8 +6,13 @@ const { createAuditoriaRoutes } = require('./auditoriaRoutes');
 const { createAuditoriaController } = require('../controllers/auditoriaController');
 const { createAuditoriaService } = require('../services/auditoriaService');
 const { createAuditoriaRepository } = require('../repositories/auditoriaRepository');
+const { createUsuarioRoutes } = require('./usuarioRoutes');
+const { createUsuarioController } = require('../controllers/usuarioController');
+const { createUsuarioService } = require('../services/usuarioService');
+const { createUnidadeRoutes } = require('./unidadeRoutes');
+const { createUnidadeController } = require('../controllers/unidadeController');
 
-function createApiRoutes({ authService, jwtSecret, pool }) {
+function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unidadeRepository }) {
   const router = express.Router();
 
   const auditoriaRepository = createAuditoriaRepository(pool);
@@ -18,7 +23,7 @@ function createApiRoutes({ authService, jwtSecret, pool }) {
     '/auth',
     createAuthRoutes({
       authController: createAuthController(authService, auditoriaService), // NOVO: + auditoriaService
-      authenticate: createAuthenticate({ jwtSecret }),
+      authenticate: createAuthenticate({ jwtSecret, authService }),
     })
   );
 
@@ -26,9 +31,19 @@ function createApiRoutes({ authService, jwtSecret, pool }) {
     '/auditoria',
     createAuditoriaRoutes({
       auditoriaController,
-      authenticate: createAuthenticate({ jwtSecret }),
+      authenticate: createAuthenticate({ jwtSecret, authService }),
     })
   );
+
+  if (usuarioRepository && unidadeRepository) {
+    const authenticate = createAuthenticate({ jwtSecret, authService });
+    const usuarioService = createUsuarioService({ usuarioRepository });
+    const usuarioController = createUsuarioController(usuarioService, auditoriaService);
+    const unidadeController = createUnidadeController(unidadeRepository);
+
+    router.use('/usuarios', createUsuarioRoutes({ usuarioController, authenticate }));
+    router.use('/unidades', createUnidadeRoutes({ unidadeController, authenticate }));
+  }
 
   return router;
 }

@@ -68,6 +68,17 @@
   color: var(--color-primary-pink);
 }
 
+a.admin-tabs__item {
+  text-decoration: none;
+}
+
+.user-filters {
+  flex-wrap: wrap;
+}
+.admin-inline-error {
+  margin: 0 24px 12px;
+}
+
 .admin-tabs__item--active {
   border-bottom-color: var(--color-primary-pink);
   font-weight: 700;

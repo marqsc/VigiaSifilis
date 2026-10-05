@@ -49,6 +49,20 @@ function createAuthController(authService, auditoriaService) {
         return next(error);
       }
     },
+    async logout(request, response, next) {
+      try {
+        await auditoriaService.registrarEvento({
+          usuarioId: request.auth.userId,
+          entidade: 'Usuario',
+          entidadeId: request.auth.userId,
+          acao: EVENTOS.LOGOUT,
+          request,
+        });
+        return response.status(204).send();
+      } catch (error) {
+        return next(error);
+      }
+    },
   };
 }
 

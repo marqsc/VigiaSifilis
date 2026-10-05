@@ -1,13 +1,11 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import AppLayout from '../components/layout/AppLayout';
-import CasoDetalhes from '../pages/CasoDetalhes/CasoDetalhes';
-import Administracao from '../pages/Administracao/Administracao';
-import Login from '../pages/Login/Login';
-import ProtectedRoute from '../components/auth/ProtectedRoute';
-
-function PrivateLayout({ children }) {
-  return <ProtectedRoute><AppLayout>{children}</AppLayout></ProtectedRoute>;
-}
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import AppLayout from "../components/layout/AppLayout";
+import CasoDetalhes from "../pages/CasoDetalhes/CasoDetalhes";
+import Administracao from "../pages/Administracao/Administracao";
+import UsuarioForm from "../pages/Administracao/UsuarioForm";
+import Login from "../pages/Login/Login";
+import RequireAuth from "./RequireAuth";
+import { PERFIS } from "../utils/perfis";
 
 export default function AppRoutes() {
   return (
@@ -16,15 +14,20 @@ export default function AppRoutes() {
         <Route path="/login" element={<Login />} />
         {/* Redirecionamento da raiz para a tela do caso em desenvolvimento */}
         <Route path="/" element={<Navigate to="/casos/VS-0251" replace />} />
-        <Route path="/casos" element={<Navigate to="/casos/VS-0251" replace />} />
+        <Route
+          path="/casos"
+          element={<Navigate to="/casos/VS-0251" replace />}
+        />
 
         {/* Rota direta com endpoint para acessar o caso */}
         <Route
           path="/casos/:id"
           element={
-            <PrivateLayout>
-              <CasoDetalhes />
-            </PrivateLayout>
+            <RequireAuth>
+              <AppLayout>
+                <CasoDetalhes />
+              </AppLayout>
+            </RequireAuth>
           }
         />
 
@@ -32,25 +35,52 @@ export default function AppRoutes() {
         <Route
           path="/pendencias"
           element={
-            <PrivateLayout>
-              <Navigate to="/casos/VS-0251" replace />
-            </PrivateLayout>
+            <RequireAuth>
+              <AppLayout>
+                <Navigate to="/casos/VS-0251" replace />
+              </AppLayout>
+            </RequireAuth>
           }
         />
         <Route
           path="/novo-caso"
           element={
-            <PrivateLayout>
-              <Navigate to="/casos/VS-0251" replace />
-            </PrivateLayout>
+            <RequireAuth>
+              <AppLayout>
+                <Navigate to="/casos/VS-0251" replace />
+              </AppLayout>
+            </RequireAuth>
           }
         />
         <Route
           path="/administracao"
           element={
-            <PrivateLayout>
-              <Administracao />
-            </PrivateLayout>
+            <RequireAuth perfis={[PERFIS.ADMINISTRADOR]}>
+              <AppLayout>
+                <Administracao />
+              </AppLayout>
+            </RequireAuth>
+          }
+        />
+        <Route path="/administracao/usuarios" element={<Navigate to="/administracao" replace />} />
+        <Route
+          path="/administracao/usuarios/novo"
+          element={
+            <RequireAuth perfis={[PERFIS.ADMINISTRADOR]}>
+              <AppLayout>
+                <UsuarioForm />
+              </AppLayout>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/administracao/usuarios/:id"
+          element={
+            <RequireAuth perfis={[PERFIS.ADMINISTRADOR]}>
+              <AppLayout>
+                <UsuarioForm />
+              </AppLayout>
+            </RequireAuth>
           }
         />
 
