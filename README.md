@@ -10,8 +10,61 @@ Base inicial do sistema de acompanhamento de casos de sífilis em gestantes.
 ## Pré-requisitos
 
 - Node.js 24 LTS e npm.
-- MySQL no contêiner `DB-VigiaSifilis`, publicado na porta `3307`.
-- Docker Desktop (opcional, para executar a API e a interface em contêineres).
+- Docker Desktop e Docker Compose.
+- MySQL no contêiner local `DB-VigiaSifilis`, publicado na porta `3307`.
+
+## Preparação do banco de dados local
+
+As migrations são **manuais nesta sprint**. Não existe executor automático no projeto. O Docker Compose sobe a API e a interface, mas não cria, recria nem remove o MySQL; use o contêiner local `DB-VigiaSifilis`.
+
+1. Copie `backend/.env.example` para `backend/.env` e preencha localmente `DB_PASSWORD` e `JWT_SECRET`. Para executar a API por Docker, copie também `.env.docker.example` para `.env.docker` e preencha as mesmas variáveis necessárias. Não versione esses arquivos.
+
+2. Confirme que o contêiner existe e inicie-o:
+
+   ```powershell
+   docker ps -a --filter "name=DB-VigiaSifilis"
+   docker start DB-VigiaSifilis
+   docker ps --filter "name=DB-VigiaSifilis"
+   ```
+
+3. Copie as migrations para o contêiner. Em uma base nova, conecte-se ao MySQL com a senha local quando ela for solicitada e crie/selecione o banco configurado como `DB_NAME` (o exemplo usa `vigiasifilis`):
+
+   ```powershell
+   docker cp backend/db/migrations/001_create_roles_and_users.sql DB-VigiaSifilis:/tmp/001_create_roles_and_users.sql
+   docker cp backend/db/migrations/002_create_audit_log.sql DB-VigiaSifilis:/tmp/002_create_audit_log.sql
+   docker cp backend/db/migrations/003_create_acompanhamento_e_vdrl.sql DB-VigiaSifilis:/tmp/003_create_acompanhamento_e_vdrl.sql
+   docker exec -it DB-VigiaSifilis mysql -u vigia_app -p
+   ```
+
+   No prompt do MySQL, execute (substitua `vigiasifilis` somente se `DB_NAME` tiver outro valor):
+
+   ```sql
+   CREATE DATABASE IF NOT EXISTS vigiasifilis CHARACTER SET utf8mb4;
+   USE vigiasifilis;
+   SOURCE /tmp/001_create_roles_and_users.sql;
+   SOURCE /tmp/002_create_audit_log.sql;
+   SOURCE /tmp/003_create_acompanhamento_e_vdrl.sql;
+   ```
+
+   A ordem é obrigatória: `001` cria usuários e perfis; `002` referencia usuários para auditoria; `003` referencia usuários para acompanhamento. Não reaplique migrations já executadas em uma base com dados.
+
+4. Ainda no MySQL, confirme as tabelas esperadas:
+
+   ```sql
+   SHOW TABLES;
+   ```
+
+   A lista deve incluir, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento` e `busca_ativa_contatos`.
+
+5. Valide que a API consegue abrir a conexão usando as variáveis de `backend/.env`:
+
+   ```powershell
+   cd backend
+   npm install
+   npm run db:check
+   ```
+
+   O resultado esperado é `Database connection successful.`. Para validar a saúde HTTP após iniciar a API (`npm run dev`), acesse `http://localhost:3001/health`.
 
 ## Configuração local
 
@@ -26,16 +79,9 @@ Base inicial do sistema de acompanhamento de casos de sífilis em gestantes.
    npm install
    ```
 
-4. Valide o banco:
+4. Siga a seção [Preparação do banco de dados local](#preparação-do-banco-de-dados-local) antes de iniciar a API.
 
-   ```powershell
-   cd backend
-   npm run db:check
-   ```
-
-5. Execute a migration `backend/db/migrations/001_create_roles_and_users.sql` uma única vez no banco de desenvolvimento. Ela cria os perfis e as tabelas de autenticação, sem criar usuários ou senhas padrão.
-
-6. Inicie a API:
+5. Inicie a API:
 
    ```powershell
    npm run dev
