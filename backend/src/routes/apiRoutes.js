@@ -6,6 +6,9 @@ const { createAuditoriaRoutes } = require('./auditoriaRoutes');
 const { createAuditoriaController } = require('../controllers/auditoriaController');
 const { createAuditoriaService } = require('../services/auditoriaService');
 const { createAuditoriaRepository } = require('../repositories/auditoriaRepository');
+const { createCasoRoutes } = require('./casoRoutes');
+const { createCasoController } = require('../controllers/casoController');
+const { createCasoService } = require('../services/casoService');
 
 function createApiRoutes({ authService, jwtSecret, pool }) {
   const router = express.Router();
@@ -26,6 +29,14 @@ function createApiRoutes({ authService, jwtSecret, pool }) {
     '/auditoria',
     createAuditoriaRoutes({
       auditoriaController,
+      authenticate: createAuthenticate({ jwtSecret }),
+    })
+  );
+
+  router.use(
+    '/casos',
+    createCasoRoutes({
+      casoController: createCasoController(createCasoService({ pool })),
       authenticate: createAuthenticate({ jwtSecret }),
     })
   );

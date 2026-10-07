@@ -16,10 +16,16 @@ function createPacienteRepository(pool) {
       );
       return this.findById(result.insertId);
     },
-    async update(id, { nome, cpf, contato }) {
-      await pool.execute(
-        'UPDATE pacientes SET nome = ?, cpf = ?, contato = ? WHERE id = ?', [nome, cpf, contato ?? null, id]
-      );
+    async update(id, values = {}) {
+      const assignments = [];
+      const params = [];
+      for (const field of ['nome', 'cpf', 'contato']) {
+        if (!Object.hasOwn(values, field) || values[field] === undefined) continue;
+        assignments.push(`${field} = ?`);
+        params.push(field === 'contato' ? values[field] ?? null : values[field]);
+      }
+      if (!assignments.length) return this.findById(id);
+      await pool.execute(`UPDATE pacientes SET ${assignments.join(', ')} WHERE id = ?`, [...params, id]);
       return this.findById(id);
     },
   };
