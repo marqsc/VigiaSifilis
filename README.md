@@ -27,20 +27,33 @@ As migrations são **manuais nesta sprint**. Não existe executor automático no
    docker ps --filter "name=DB-VigiaSifilis"
    ```
 
-3. Copie as migrations para o contêiner. Em uma base nova, conecte-se ao MySQL com a senha local quando ela for solicitada e crie/selecione o banco configurado como `DB_NAME` (o exemplo usa `vigiasifilis`):
+3. Copie as migrations para o contêiner:
 
    ```powershell
    docker cp backend/db/migrations/001_create_roles_and_users.sql DB-VigiaSifilis:/tmp/001_create_roles_and_users.sql
    docker cp backend/db/migrations/002_create_audit_log.sql DB-VigiaSifilis:/tmp/002_create_audit_log.sql
    docker cp backend/db/migrations/003_create_acompanhamento_e_vdrl.sql DB-VigiaSifilis:/tmp/003_create_acompanhamento_e_vdrl.sql
-   docker exec -it DB-VigiaSifilis mysql -u vigia_app -p
    ```
 
-   No prompt do MySQL, execute (substitua `vigiasifilis` somente se `DB_NAME` tiver outro valor):
+4. **Somente em uma base nova**, crie o banco com um usuário administrador do MySQL. A senha será solicitada no terminal; nunca a registre no README, em arquivos de ambiente ou em commits. O exemplo usa `vigiasifilis`; substitua-o se `DB_NAME` tiver outro valor:
+
+   ```powershell
+   docker exec -it DB-VigiaSifilis mysql -u <usuario-administrador> -p
+   ```
 
    ```sql
    CREATE DATABASE IF NOT EXISTS vigiasifilis CHARACTER SET utf8mb4;
-   USE vigiasifilis;
+   ```
+
+5. Após o banco existir e o usuário definido em `DB_USER` já possuir permissão sobre ele, conecte-se com esse usuário para aplicar as migrations. A senha será solicitada no terminal:
+
+   ```powershell
+   docker exec -it DB-VigiaSifilis mysql -u <valor-de-DB_USER> -p vigiasifilis
+   ```
+
+   No prompt do MySQL, execute:
+
+   ```sql
    SOURCE /tmp/001_create_roles_and_users.sql;
    SOURCE /tmp/002_create_audit_log.sql;
    SOURCE /tmp/003_create_acompanhamento_e_vdrl.sql;
@@ -48,7 +61,7 @@ As migrations são **manuais nesta sprint**. Não existe executor automático no
 
    A ordem é obrigatória: `001` cria usuários e perfis; `002` referencia usuários para auditoria; `003` referencia usuários para acompanhamento. Não reaplique migrations já executadas em uma base com dados.
 
-4. Ainda no MySQL, confirme as tabelas esperadas:
+6. Ainda no MySQL, confirme as tabelas esperadas:
 
    ```sql
    SHOW TABLES;
@@ -56,7 +69,7 @@ As migrations são **manuais nesta sprint**. Não existe executor automático no
 
    A lista deve incluir, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento` e `busca_ativa_contatos`.
 
-5. Valide que a API consegue abrir a conexão usando as variáveis de `backend/.env`:
+7. Valide que a API consegue abrir a conexão usando as variáveis de `backend/.env`:
 
    ```powershell
    cd backend
