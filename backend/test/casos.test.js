@@ -1,0 +1,235 @@
+const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
+const test = require('node:test');
+const jwt = require('jsonwebtoken');
+const { createApp } = require('../src/app');
+
+const config = {
+  corsOrigin: 'http://localhost:3000',
+  jwtSecret: 'segredo-de-teste-com-mais-de-trinta-e-dois-caracteres',
+  jwtExpiresIn: '8h',
+};
+const profiles = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA', 'PROFISSIONAL_UNIDADE'];
+const validPatient = { nome: 'Gestante de teste', cpf: '529.982.247-25', contato: '(71) 99999-0000' };
+
+function createPool() {
+  const state = { pacientes: [], casos: [], nextPatientId: 1, nextCaseId: 1 };
+
+  async function execute(sql, params = []) {
+    const normalizedSql = sql.replace(/\s+/g, ' ').trim();
+    if (normalizedSql.startsWith('INSERT INTO pacientes')) {
+      const [nome, cpf, contato] = params;
+      if (state.pacientes.some((patient) => patient.cpf === cpf)) {
+        const error = new Error('Duplicate CPF');
+        error.code = 'ER_DUP_ENTRY';
+        throw error;
+      }
+      const patient = { id: state.nextPatientId++, nome, cpf, contato, criado_em: '2026-10-01', atualizado_em: '2026-10-01' };
+      state.pacientes.push(patient);
+      return [{ insertId: patient.id }];
+    }
+    if (normalizedSql.startsWith('SELECT * FROM pacientes WHERE id =')) {
+      return [[state.pacientes.find((patient) => patient.id === params[0])].filter(Boolean)];
+    }
+    if (normalizedSql.startsWith('SELECT * FROM pacientes WHERE cpf =')) {
+      return [[state.pacientes.find((patient) => patient.cpf === params[0])].filter(Boolean)];
+    }
+    if (normalizedSql.startsWith('INSERT INTO casos')) {
+      const [codigo, pacienteId, semanasGestacionais, statusAcompanhamento] = params;
+      if (state.casos.some((caso) => caso.codigo === codigo)) {
+        const error = new Error('Duplicate case code');
+        error.code = 'ER_DUP_ENTRY';
+        throw error;
+      }
+      const caso = {
+        id: state.nextCaseId++, codigo, paciente_id: pacienteId,
+        semanas_gestacionais: semanasGestacionais, status_acompanhamento: statusAcompanhamento,
+        criado_em: '2026-10-01', atualizado_em: '2026-10-01',
+      };
+      state.casos.push(caso);
+      return [{ insertId: caso.id }];
+    }
+    if (normalizedSql.startsWith('UPDATE pacientes SET')) {
+      const assignments = [...normalizedSql.matchAll(/([a-z_]+) = \?/g)].map((match) => match[1]);
+      const id = params[params.length - 1];
+      const patient = state.pacientes.find((row) => row.id === id);
+      if (patient) assignments.forEach((field, index) => { patient[field] = params[index]; });
+      return [{}];
+    }
+    if (normalizedSql.startsWith('UPDATE casos SET')) {
+      const assignments = [...normalizedSql.matchAll(/([a-z_]+) = \?/g)].map((match) => match[1]);
+      const id = params[params.length - 1];
+      const caso = state.casos.find((row) => row.id === id);
+      if (caso) assignments.forEach((field, index) => { caso[field] = params[index]; });
+      return [{}];
+    }
+    if (normalizedSql.startsWith('SELECT c.id')) {
+      let selected = [...state.casos];
+      if (normalizedSql.includes('WHERE c.id =')) selected = selected.filter((caso) => caso.id === params[0]);
+      if (normalizedSql.includes('WHERE c.codigo =')) selected = selected.filter((caso) => caso.codigo === params[0]);
+      selected = selected.filter((caso) => state.pacientes.some((patient) => patient.id === caso.paciente_id));
+      if (normalizedSql.includes('ORDER BY')) selected = selected.slice(params[1], params[1] + params[0]);
+      return [selected.map((caso) => {
+        const patient = state.pacientes.find((row) => row.id === caso.paciente_id);
+        return {
+          id: caso.id, codigo: caso.codigo, pacienteId: caso.paciente_id,
+          semanasGestacionais: caso.semanas_gestacionais, statusAcompanhamento: caso.status_acompanhamento,
+          criadoEm: caso.criado_em, atualizadoEm: caso.atualizado_em,
+          paciente_id: patient.id, paciente_nome: patient.nome, paciente_cpf: patient.cpf,
+          paciente_contato: patient.contato, paciente_criado_em: patient.criado_em,
+          paciente_atualizado_em: patient.atualizado_em,
+        };
+      })];
+    }
+    if (normalizedSql.startsWith('INSERT INTO auditoria')) return [{ insertId: 1 }];
+    throw new Error(`SQL não suportado no teste: ${normalizedSql}`);
+  }
+
+  return {
+    state,
+    async execute(sql, params) { return execute(sql, params); },
+    async query(sql) {
+      return sql.includes('COUNT(*)') ? [[{ total: 0 }]] : [[]];
+    },
+    async getConnection() {
+      let snapshot;
+      return {
+        execute,
+        async beginTransaction() { snapshot = structuredClone(state); },
+        async commit() { snapshot = undefined; },
+        async rollback() {
+          for (const key of Object.keys(state)) delete state[key];
+          Object.assign(state, snapshot);
+        },
+        release() {},
+      };
+    },
+  };
+}
+
+async function request(app, path, { perfil, ...options } = {}) {
+  const server = createServer(app);
+  await new Promise((resolve) => server.listen(0, resolve));
+  try {
+    const headers = { ...(options.headers || {}) };
+    if (perfil) {
+      const token = jwt.sign({ perfil }, config.jwtSecret, {
+        subject: '1', algorithm: 'HS256', expiresIn: '8h',
+      });
+      headers.authorization = `Bearer ${token}`;
+    }
+    return await fetch(`http://127.0.0.1:${server.address().port}${path}`, { ...options, headers });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+function jsonOptions(method, body, perfil = 'PROFISSIONAL_UNIDADE') {
+  return { method, perfil, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+}
+
+function createTestApp(pool = createPool()) {
+  return { app: createApp({ config, authService: {}, pool }), pool };
+}
+
+test('casos can be created, listed, consulted and updated', async () => {
+  const { app, pool } = createTestApp();
+  const createdResponse = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'vs-0251', paciente: validPatient, semanasGestacionais: 28,
+  }));
+  assert.equal(createdResponse.status, 201);
+  const { caso: created } = await createdResponse.json();
+  assert.equal(created.codigo, 'VS-0251');
+  assert.equal(created.paciente.cpf, '52998224725');
+  assert.equal(created.semanasGestacionais, 28);
+  assert.equal(pool.state.pacientes.length, 1);
+  assert.equal(pool.state.casos.length, 1);
+
+  const listed = await request(app, '/api/casos?limite=10&offset=0', { perfil: 'ADMINISTRADOR' });
+  assert.equal(listed.status, 200);
+  assert.equal((await listed.json()).casos.length, 1);
+
+  const consulted = await request(app, '/api/casos/vs-0251', { perfil: 'VIGILANCIA_EPIDEMIOLOGICA' });
+  assert.equal(consulted.status, 200);
+  assert.equal((await consulted.json()).caso.codigo, 'VS-0251');
+
+  const updated = await request(app, '/api/casos/VS-0251', jsonOptions('PATCH', {
+    paciente: { nome: 'Nome atualizado' }, semanasGestacionais: 30,
+  }));
+  assert.equal(updated.status, 200);
+  const { caso } = await updated.json();
+  assert.equal(caso.paciente.nome, 'Nome atualizado');
+  assert.equal(caso.semanasGestacionais, 30);
+  assert.equal(caso.paciente.cpf, '52998224725');
+});
+
+test('case input validation rejects malformed patient and pregnancy data', async () => {
+  const { app, pool } = createTestApp();
+  const invalidInputs = [
+    { codigo: 'VS-1', paciente: { ...validPatient, cpf: '111.111.111-11' } },
+    { codigo: 'VS-1A', paciente: { ...validPatient, cpf: `abc${validPatient.cpf}` } },
+    { codigo: 'VS-2', paciente: validPatient, semanasGestacionais: 43 },
+    { codigo: 'invalid code', paciente: validPatient },
+    { codigo: 'VS-3', paciente: { ...validPatient, nome: '' } },
+    { codigo: 'VS-4', paciente: validPatient, extra: true },
+  ];
+  for (const body of invalidInputs) {
+    const response = await request(app, '/api/casos', jsonOptions('POST', body));
+    assert.equal(response.status, 400);
+  }
+  const invalidUpdate = await request(app, '/api/casos/VS-1', jsonOptions('PATCH', { statusAcompanhamento: '' }));
+  assert.equal(invalidUpdate.status, 400);
+  assert.equal(pool.state.pacientes.length, 0);
+  assert.equal(pool.state.casos.length, 0);
+});
+
+test('duplicate case registration rolls back the patient insert', async () => {
+  const { app, pool } = createTestApp();
+  pool.state.casos.push({
+    id: 1, codigo: 'VS-0251', paciente_id: 99, semanas_gestacionais: null,
+    status_acompanhamento: 'Acompanhamento ativo',
+  });
+  const response = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-0251', paciente: validPatient,
+  }));
+  assert.equal(response.status, 409);
+  assert.equal(pool.state.pacientes.length, 0);
+  assert.equal(pool.state.casos.length, 1);
+});
+
+test('case operations require authentication and reject profiles outside the case allowlist', async () => {
+  const { app } = createTestApp();
+  const anonymous = await request(app, '/api/casos');
+  assert.equal(anonymous.status, 401);
+
+  const denied = await request(app, '/api/casos', { perfil: 'PERFIL_DESCONHECIDO' });
+  assert.equal(denied.status, 403);
+  assert.deepEqual(await denied.json(), { erro: 'Acesso não autorizado.' });
+
+  for (const perfil of profiles) {
+    const response = await request(app, '/api/casos', { perfil });
+    assert.equal(response.status, 200, `perfil ${perfil}`);
+  }
+});
+
+test('CORS preflight allows case updates from the configured frontend', async () => {
+  const { app } = createTestApp();
+  const response = await request(app, '/api/casos/VS-0251', {
+    method: 'OPTIONS',
+    headers: {
+      origin: config.corsOrigin,
+      'access-control-request-method': 'PATCH',
+      'access-control-request-headers': 'authorization,content-type',
+    },
+  });
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get('access-control-allow-methods'), /PATCH/);
+});
+
+test('case lookup reports missing records and invalid pagination', async () => {
+  const { app } = createTestApp();
+  const missing = await request(app, '/api/casos/VS-9999', { perfil: 'PROFISSIONAL_UNIDADE' });
+  assert.equal(missing.status, 404);
+  const invalidPagination = await request(app, '/api/casos?limite=101', { perfil: 'PROFISSIONAL_UNIDADE' });
+  assert.equal(invalidPagination.status, 400);
+});

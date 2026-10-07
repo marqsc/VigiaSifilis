@@ -14,7 +14,7 @@ function createApp({ config, authService, pool }) {
       if (!origin || origin === config.corsOrigin) return callback(null, true);
       return callback(null, false);
     },
-    methods: ['GET', 'POST'],
+    methods: ['GET', 'POST', 'PATCH', 'PUT'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   }));
   app.use(express.json({ limit: '16kb' }));
