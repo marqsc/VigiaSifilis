@@ -11,6 +11,9 @@ function createCasoRoutes({ casoController, authenticate }) {
   router.get('/:codigo', casoController.consultar);
   router.patch('/:codigo', casoController.atualizar);
   router.put('/:codigo', casoController.atualizar);
+  router.post('/:codigo/doses', casoController.registrarDose);
+  router.post('/:codigo/busca-ativa', casoController.registrarBuscaAtiva);
+  router.put('/:codigo/seguimento', casoController.salvarSeguimento);
   return router;
 }
 

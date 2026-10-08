@@ -13,7 +13,20 @@ const profiles = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA', 'PROFISSIONAL_UN
 const validPatient = { nome: 'Gestante de teste', cpf: '529.982.247-25', contato: '(71) 99999-0000' };
 
 function createPool() {
-  const state = { pacientes: [], casos: [], nextPatientId: 1, nextCaseId: 1 };
+  const state = {
+    pacientes: [],
+    casos: [],
+    acompanhamentos: [],
+    doses: [],
+    vdrls: [],
+    contatos: [],
+    nextPatientId: 1,
+    nextCaseId: 1,
+    nextAcompId: 1,
+    nextDoseId: 1,
+    nextVdrlId: 1,
+    nextContatoId: 1,
+  };
 
   async function execute(sql, params = []) {
     const normalizedSql = sql.replace(/\s+/g, ' ').trim();
@@ -81,6 +94,94 @@ function createPool() {
         };
       })];
     }
+
+    // Acompanhamentos
+    if (normalizedSql.startsWith('SELECT id,') && normalizedSql.includes('FROM acompanhamentos WHERE caso_id =')) {
+      const found = state.acompanhamentos.find((a) => a.caso_id === params[0]);
+      return [[found].filter(Boolean)];
+    }
+    if (normalizedSql.startsWith('SELECT id,') && normalizedSql.includes('FROM acompanhamentos WHERE id =')) {
+      const found = state.acompanhamentos.find((a) => a.id === params[0]);
+      return [[found].filter(Boolean)];
+    }
+    if (normalizedSql.startsWith('INSERT INTO acompanhamentos')) {
+      const columns = [...normalizedSql.matchAll(/([a-z_]+)/g)].map((m) => m[1])
+        .filter((c) => c !== 'insert' && c !== 'into' && c !== 'acompanhamentos' && c !== 'values');
+      const item = { id: state.nextAcompId++ };
+      columns.forEach((col, idx) => { item[col] = params[idx]; });
+      state.acompanhamentos.push(item);
+      return [{ insertId: item.id }];
+    }
+    if (normalizedSql.startsWith('UPDATE acompanhamentos SET')) {
+      const assignments = [...normalizedSql.matchAll(/([a-z_]+) = \?/g)].map((match) => match[1]);
+      const id = params[params.length - 1];
+      const acomp = state.acompanhamentos.find((row) => row.id === id);
+      if (acomp) assignments.forEach((field, index) => { acomp[field] = params[index]; });
+      return [{}];
+    }
+
+    // Doses
+    if (normalizedSql.startsWith('SELECT * FROM doses_gestante WHERE acompanhamento_id = ? ORDER BY numero_dose')) {
+      return [state.doses.filter((d) => d.acompanhamento_id === params[0]).sort((a, b) => a.numero_dose - b.numero_dose)];
+    }
+    if (normalizedSql.startsWith('SELECT * FROM doses_gestante WHERE acompanhamento_id = ? AND numero_dose = ?')) {
+      return [[state.doses.find((d) => d.acompanhamento_id === params[0] && d.numero_dose === params[1])].filter(Boolean)];
+    }
+    if (normalizedSql.includes('INSERT INTO doses_gestante')) {
+      const [acompanhamentoId, numeroDose, dataPrevista, dataAplicada, st, unidade, resp, regPor] = params;
+      let existing = state.doses.find((d) => d.acompanhamento_id === acompanhamentoId && d.numero_dose === numeroDose);
+      if (!existing) {
+        existing = { id: state.nextDoseId++, acompanhamento_id: acompanhamentoId, numero_dose: numeroDose };
+        state.doses.push(existing);
+      }
+      Object.assign(existing, {
+        data_prevista: dataPrevista, data_aplicada: dataAplicada,
+        status: st, unidade_aplicacao: unidade, responsavel: resp, registrado_por: regPor,
+      });
+      return [{ insertId: existing.id }];
+    }
+
+    // VDRL
+    if (normalizedSql.startsWith('SELECT * FROM vdrl_seguimento WHERE acompanhamento_id = ? ORDER BY numero_sequencial')) {
+      return [state.vdrls.filter((v) => v.acompanhamento_id === params[0]).sort((a, b) => a.numero_sequencial - b.numero_sequencial)];
+    }
+    if (normalizedSql.startsWith('SELECT * FROM vdrl_seguimento WHERE acompanhamento_id = ? AND numero_sequencial = ?')) {
+      return [[state.vdrls.find((v) => v.acompanhamento_id === params[0] && v.numero_sequencial === params[1])].filter(Boolean)];
+    }
+    if (normalizedSql.includes('INSERT INTO vdrl_seguimento')) {
+      const [acompanhamentoId, numeroSequencial, dataExame, titulacao] = params;
+      let existing = state.vdrls.find((v) => v.acompanhamento_id === acompanhamentoId && v.numero_sequencial === numeroSequencial);
+      if (!existing) {
+        existing = { id: state.nextVdrlId++, acompanhamento_id: acompanhamentoId, numero_sequencial: numeroSequencial };
+        state.vdrls.push(existing);
+      }
+      Object.assign(existing, { data_exame: dataExame, titulacao });
+      return [{ insertId: existing.id }];
+    }
+
+    // Busca Ativa
+    if (normalizedSql.startsWith('SELECT * FROM busca_ativa_contatos WHERE acompanhamento_id = ? ORDER BY data_contato DESC')) {
+      return [state.contatos.filter((c) => c.acompanhamento_id === params[0])];
+    }
+    if (normalizedSql.startsWith('SELECT * FROM busca_ativa_contatos WHERE id =')) {
+      return [[state.contatos.find((c) => c.id === params[0])].filter(Boolean)];
+    }
+    if (normalizedSql.includes('INSERT INTO busca_ativa_contatos')) {
+      const [acompanhamentoId, dataContato, tipoContato, profissional, resultado, necessidadeContinuar, registradoPor] = params;
+      const item = {
+        id: state.nextContatoId++,
+        acompanhamento_id: acompanhamentoId,
+        data_contato: dataContato,
+        tipo_contato: tipoContato,
+        profissional,
+        resultado,
+        necessidade_continuar: necessidadeContinuar,
+        registrado_por: registradoPor,
+      };
+      state.contatos.push(item);
+      return [{ insertId: item.id }];
+    }
+
     if (normalizedSql.startsWith('INSERT INTO auditoria')) return [{ insertId: 1 }];
     throw new Error(`SQL não suportado no teste: ${normalizedSql}`);
   }
@@ -161,6 +262,53 @@ test('casos can be created, listed, consulted and updated', async () => {
   assert.equal(caso.paciente.nome, 'Nome atualizado');
   assert.equal(caso.semanasGestacionais, 30);
   assert.equal(caso.paciente.cpf, '52998224725');
+});
+
+test('casos support clinical dose registration, busca ativa contact and follow-up updates', async () => {
+  const { app } = createTestApp();
+  await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-0251', paciente: validPatient, semanasGestacionais: 28,
+  }));
+
+  // 1. Registrar aplicação de dose
+  const doseRes = await request(app, '/api/casos/VS-0251/doses', jsonOptions('POST', {
+    doseId: 1,
+    dataAplicacao: '2026-08-12',
+    unidade: 'APS Norte · Equipe 04',
+    responsavel: 'Enfª. Carla Santos',
+    reiniciado: 'NÃO',
+  }));
+  assert.equal(doseRes.status, 200);
+  const doseBody = await doseRes.json();
+  assert.equal(doseBody.caso.codigo, 'VS-0251');
+  assert.equal(doseBody.caso.tratamento.doses[0].status, 'Aplicada');
+  assert.equal(doseBody.caso.tratamento.doses[0].aplicada, '12/08/2026');
+
+  // 2. Registrar contato de busca ativa
+  const buscaRes = await request(app, '/api/casos/VS-0251/busca-ativa', jsonOptions('POST', {
+    data: '2026-08-24',
+    tipo: 'Ligação telefônica',
+    profissional: 'Agente Comunitário de Saúde (ACS)',
+    resultado: 'Tentativa de contato realizada.',
+    necessidadeContinuar: 'SIM',
+  }));
+  assert.equal(buscaRes.status, 200);
+  const buscaBody = await buscaRes.json();
+  assert.equal(buscaBody.caso.buscaAtiva.historicoContatos.length, 1);
+  assert.equal(buscaBody.caso.buscaAtiva.historicoContatos[0].tipo, 'Ligação telefônica');
+
+  // 3. Salvar seguimento e VDRL
+  const segRes = await request(app, '/api/casos/VS-0251/seguimento', jsonOptions('PUT', {
+    classificacaoTratamento: 'ADEQUADO',
+    vdrlMensal: [
+      { numero: 1, data: '2026-09-15', titulacao: '1:16' },
+    ],
+  }));
+  assert.equal(segRes.status, 200);
+  const segBody = await segRes.json();
+  assert.equal(segBody.caso.seguimento.classificacaoTratamento, 'ADEQUADO');
+  assert.equal(segBody.caso.seguimento.vdrlMensal[0].status, 'Realizado');
+  assert.equal(segBody.caso.seguimento.vdrlMensal[0].titulacao, '1:16');
 });
 
 test('case input validation rejects malformed patient and pregnancy data', async () => {

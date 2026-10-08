@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "test": "node --test",
     "db:check": "node scripts/check-database.js",
+    "seed:caso": "node scripts/seed-caso-exemplo.js",
     "admin:create": "node scripts/create-first-admin.js"
   },
   "keywords": [],

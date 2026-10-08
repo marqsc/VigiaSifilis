@@ -9,9 +9,16 @@ function createApp({ config, authService, pool }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
+  const allowedOrigins = new Set([
+    config.corsOrigin,
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+  ]);
   app.use(cors({
     origin(origin, callback) {
-      if (!origin || origin === config.corsOrigin) return callback(null, true);
+      if (!origin || allowedOrigins.has(origin)) return callback(null, true);
       return callback(null, false);
     },
     methods: ['GET', 'POST', 'PATCH', 'PUT'],

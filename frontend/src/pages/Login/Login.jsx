@@ -8,9 +8,9 @@ import './Login.css';
 const initialValues = { email: '', senha: '' };
 
 function getErrorMessage(error) {
-  if (error.status === 400) return 'Verifique o e-mail e a senha informados.';
-  if (error.status === 401) return 'Não foi possível entrar com os dados informados.';
-  return 'Não foi possível acessar o serviço agora. Tente novamente em alguns instantes.';
+  if (error.status === 400) return error.message || 'Verifique o e-mail e a senha informados.';
+  if (error.status === 401) return 'Não foi possível entrar com os dados informados. Verifique usuário e senha.';
+  return error.message || 'Não foi possível acessar o serviço agora. Tente novamente em alguns instantes.';
 }
 
 export default function Login() {
