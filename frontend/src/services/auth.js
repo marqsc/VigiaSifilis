@@ -53,7 +53,7 @@ export async function login({ email, senha }) {
   try { data = await response.json(); } catch { /* A interface trata falhas de forma genérica. */ }
 
   if (!response.ok) {
-    const error = new Error('Falha ao entrar.');
+    const error = new Error(data?.erro || 'Falha ao entrar.');
     error.status = response.status;
     throw error;
   }

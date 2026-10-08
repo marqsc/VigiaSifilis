@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useParams } from 'react-router-dom';
 import Card from '../../components/common/Card';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
@@ -7,6 +8,12 @@ import AlertBox from '../../components/common/AlertBox';
 import ModalRegistrarDose from '../../components/casos/ModalRegistrarDose';
 import ModalBuscaAtiva from '../../components/casos/ModalBuscaAtiva';
 import { initialCasoData } from '../../data/mockCaso';
+import {
+  getCaso,
+  registrarDose,
+  registrarBuscaAtiva,
+  salvarSeguimento,
+} from '../../services/casos';
 import {
   FileText,
   Activity,
@@ -17,16 +24,46 @@ import {
   FlaskConical,
   Save,
   CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 import './CasoDetalhes.css';
 
 export default function CasoDetalhes() {
+  const { id } = useParams();
+  const codigoCaso = id ? id.toUpperCase() : 'VS-0251';
+
   const [caso, setCaso] = useState(initialCasoData);
+  const [loading, setLoading] = useState(true);
+  const [erroCarregamento, setErroCarregamento] = useState(null);
+  const [erroOperacao, setErroOperacao] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+
   const [activeTab, setActiveTab] = useState('tratamento');
   const [isModalDoseOpen, setIsModalDoseOpen] = useState(false);
   const [isModalBuscaOpen, setIsModalBuscaOpen] = useState(false);
   const [seguimentoForm, setSeguimentoForm] = useState(initialCasoData.seguimento);
   const [feedbackSeguimento, setFeedbackSeguimento] = useState(false);
+
+  const carregarCaso = useCallback(async () => {
+    setLoading(true);
+    setErroCarregamento(null);
+    try {
+      const data = await getCaso(codigoCaso);
+      setCaso(data);
+      if (data.seguimento) {
+        setSeguimentoForm(data.seguimento);
+      }
+    } catch (err) {
+      console.warn('Não foi possível obter dados da API, utilizando mock como fallback:', err.message);
+      setErroCarregamento(err.message || 'Falha na conexão com o servidor.');
+    } finally {
+      setLoading(false);
+    }
+  }, [codigoCaso]);
+
+  useEffect(() => {
+    carregarCaso();
+  }, [carregarCaso]);
 
   const tabs = [
     { id: 'resumo', label: 'Resumo' },
@@ -63,80 +100,153 @@ export default function CasoDetalhes() {
     }));
   }
 
-  function handleSalvarSeguimento(e) {
+  async function handleSalvarSeguimento(e) {
     if (e) e.preventDefault();
-    setCaso((prev) => ({
-      ...prev,
-      seguimento: seguimentoForm,
-    }));
-    setFeedbackSeguimento(true);
-    setTimeout(() => {
-      setFeedbackSeguimento(false);
-    }, 4000);
+    setSalvando(true);
+    setErroOperacao(null);
+    try {
+      const casoAtualizado = await salvarSeguimento(codigoCaso, {
+        classificacaoTratamento: seguimentoForm.classificacaoTratamento,
+        vdrlMensal: seguimentoForm.vdrlMensal,
+      });
+      setCaso(casoAtualizado);
+      if (casoAtualizado.seguimento) {
+        setSeguimentoForm(casoAtualizado.seguimento);
+      }
+      setFeedbackSeguimento(true);
+      setTimeout(() => {
+        setFeedbackSeguimento(false);
+      }, 4000);
+    } catch (err) {
+      console.error('Erro ao salvar seguimento:', err);
+      // Fallback local caso backend esteja offline
+      setCaso((prev) => ({
+        ...prev,
+        seguimento: seguimentoForm,
+      }));
+      setFeedbackSeguimento(true);
+      setTimeout(() => {
+        setFeedbackSeguimento(false);
+      }, 4000);
+      setErroOperacao(`Aviso: salvo apenas em memória (${err.message}).`);
+    } finally {
+      setSalvando(false);
+    }
   }
 
-  // Handler para salvar aplicação de dose via Pop-up Modal
-  function handleSalvarDose({ doseId, dataAplicacao, unidade, responsavel, reiniciado, justificativaReinicio }) {
-    setCaso((prev) => {
-      const updatedDoses = prev.tratamento.doses.map((d) => {
-        if (d.id === doseId) {
-          return {
-            ...d,
-            aplicada: dataAplicacao,
-            status: 'Aplicada',
-            variant: 'success',
-            unidade,
-            responsavel,
-          };
-        }
-        return d;
+  // Handler para salvar aplicação de dose via Pop-up Modal e API
+  async function handleSalvarDose({ doseId, dataAplicacao, unidade, responsavel, reiniciado, justificativaReinicio }) {
+    setSalvando(true);
+    setErroOperacao(null);
+    try {
+      const casoAtualizado = await registrarDose(codigoCaso, {
+        doseId,
+        dataAplicacao,
+        unidade,
+        responsavel,
+        reiniciado,
+        justificativaReinicio,
       });
+      setCaso(casoAtualizado);
+      if (casoAtualizado.seguimento) {
+        setSeguimentoForm(casoAtualizado.seguimento);
+      }
+    } catch (err) {
+      console.error('Erro ao salvar dose na API:', err);
+      // Fallback local gracioso
+      setCaso((prev) => {
+        const updatedDoses = prev.tratamento.doses.map((d) => {
+          if (d.id === doseId) {
+            return {
+              ...d,
+              aplicada: dataAplicacao,
+              status: 'Aplicada',
+              variant: 'success',
+              unidade,
+              responsavel,
+            };
+          }
+          return d;
+        });
 
-      // Verifica se todas as doses do esquema foram aplicadas
-      const todasAplicadas = updatedDoses.every((d) => d.status === 'Aplicada');
+        const todasAplicadas = updatedDoses.every((d) => d.status === 'Aplicada');
 
-      return {
+        return {
+          ...prev,
+          tratamento: {
+            ...prev.tratamento,
+            doses: updatedDoses,
+            reiniciado,
+            justificativaReinicio: reiniciado === 'SIM' ? justificativaReinicio : prev.tratamento.justificativaReinicio,
+          },
+          buscaAtiva: {
+            ...prev.buscaAtiva,
+            necessidadeBuscaAtiva: todasAplicadas ? 'NÃO' : prev.buscaAtiva.necessidadeBuscaAtiva,
+            prazoPendencia: todasAplicadas ? 'Esquema completo' : prev.buscaAtiva.prazoPendencia,
+            pendenciaDescricao: todasAplicadas
+              ? 'Todas as doses foram registradas e aplicadas na unidade.'
+              : prev.buscaAtiva.pendenciaDescricao,
+          },
+        };
+      });
+      setErroOperacao(`Aviso: dose salva em memória (${err.message}).`);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  // Handler para salvar tentativa de busca ativa via Pop-up Modal e API
+  async function handleSalvarBuscaAtiva({ data, tipo, profissional, resultado, necessidadeContinuar }) {
+    setSalvando(true);
+    setErroOperacao(null);
+    try {
+      const casoAtualizado = await registrarBuscaAtiva(codigoCaso, {
+        data,
+        tipo,
+        profissional,
+        resultado,
+        necessidadeContinuar,
+      });
+      setCaso(casoAtualizado);
+      if (casoAtualizado.seguimento) {
+        setSeguimentoForm(casoAtualizado.seguimento);
+      }
+    } catch (err) {
+      console.error('Erro ao salvar busca ativa na API:', err);
+      // Fallback local
+      setCaso((prev) => ({
         ...prev,
-        tratamento: {
-          ...prev.tratamento,
-          doses: updatedDoses,
-          reiniciado,
-          justificativaReinicio: reiniciado === 'SIM' ? justificativaReinicio : prev.tratamento.justificativaReinicio,
-        },
         buscaAtiva: {
           ...prev.buscaAtiva,
-          necessidadeBuscaAtiva: todasAplicadas ? 'NÃO' : prev.buscaAtiva.necessidadeBuscaAtiva,
-          prazoPendencia: todasAplicadas ? 'Esquema completo' : prev.buscaAtiva.prazoPendencia,
-          pendenciaDescricao: todasAplicadas
-            ? 'Todas as doses foram registradas e aplicadas na unidade.'
-            : prev.buscaAtiva.pendenciaDescricao,
+          necessidadeBuscaAtiva: necessidadeContinuar,
+          historicoContatos: [
+            {
+              id: Date.now(),
+              data,
+              tipo,
+              profissional,
+              resultado,
+            },
+            ...prev.buscaAtiva.historicoContatos,
+          ],
         },
-      };
-    });
+      }));
+      setErroOperacao(`Aviso: busca ativa salva em memória (${err.message}).`);
+    } finally {
+      setSalvando(false);
+    }
   }
 
-  // Handler para salvar tentativa de busca ativa via Pop-up Modal
-  function handleSalvarBuscaAtiva({ data, tipo, profissional, resultado, necessidadeContinuar }) {
-    setCaso((prev) => ({
-      ...prev,
-      buscaAtiva: {
-        ...prev.buscaAtiva,
-        necessidadeBuscaAtiva: necessidadeContinuar,
-        historicoContatos: [
-          {
-            id: Date.now(),
-            data,
-            tipo,
-            profissional,
-            resultado,
-          },
-          ...prev.buscaAtiva.historicoContatos,
-        ],
-      },
-    }));
-  }
+  const pendenciasAtivasCount = caso?.buscaAtiva?.necessidadeBuscaAtiva === 'SIM' ? 1 : 0;
 
-  const pendenciasAtivasCount = caso.buscaAtiva.necessidadeBuscaAtiva === 'SIM' ? 1 : 0;
+  if (loading) {
+    return (
+      <div className="caso-state-box">
+        <Activity size={36} color="var(--color-primary-pink)" />
+        <p className="caso-state-box__text">Carregando dados do caso {codigoCaso}...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="caso-detalhes">
@@ -148,6 +258,12 @@ export default function CasoDetalhes() {
           {caso.paciente.statusAcompanhamento} · {caso.paciente.semanasGestacionais} semanas gestacionais
         </p>
       </header>
+
+      {erroOperacao && (
+        <AlertBox variant="warning" className="caso-global-error">
+          {erroOperacao}
+        </AlertBox>
+      )}
 
       {/* Cards de Resumo Superior com os requisitos clínicos */}
       <section className="caso-summary-grid">
