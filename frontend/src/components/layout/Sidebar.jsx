@@ -1,23 +1,31 @@
-import { NavLink } from "react-router-dom";
-import { LayoutGrid, Users, PlusCircle, UserCog, Shield } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
-import "./Sidebar.css";
+import { NavLink, useNavigate } from 'react-router-dom';
+import {
+  LayoutGrid,
+  Users,
+  PlusCircle,
+  UserCog,
+  Shield,
+  LogOut,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import './Sidebar.css';
 
 export default function Sidebar() {
   const { usuario, logout } = useAuth();
+  const navigate = useNavigate();
   const navItems = [
-    { to: "/pendencias", label: "Pendências", icon: LayoutGrid },
-    {
-      to: "/casos/VS-0251",
-      label: "Casos",
-      icon: Users,
-      matchPrefix: "/casos",
-    },
-    { to: "/novo-caso", label: "Novo caso", icon: PlusCircle },
-    ...(usuario?.perfil === "ADMINISTRADOR"
-      ? [{ to: "/administracao", label: "Administração", icon: UserCog }]
+    { to: '/pendencias', label: 'Pendências', icon: LayoutGrid },
+    { to: '/casos/VS-0251', label: 'Casos', icon: Users, matchPrefix: '/casos' },
+    { to: '/novo-caso', label: 'Novo caso', icon: PlusCircle },
+    ...(usuario?.perfil === 'ADMINISTRADOR'
+      ? [{ to: '/administracao', label: 'Administração', icon: UserCog }]
       : []),
   ];
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <aside className="sidebar">
@@ -30,6 +38,7 @@ export default function Sidebar() {
           <span className="sidebar__brand-subtitle">Sífilis</span>
         </div>
       </div>
+
       <nav className="sidebar__nav">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -38,7 +47,7 @@ export default function Sidebar() {
               key={item.label}
               to={item.to}
               className={({ isActive }) =>
-                `sidebar__nav-item ${isActive ? "sidebar__nav-item--active" : ""}`
+                `sidebar__nav-item ${isActive ? 'sidebar__nav-item--active' : ''}`
               }
             >
               <Icon size={19} className="sidebar__nav-icon" />
@@ -47,13 +56,13 @@ export default function Sidebar() {
           );
         })}
       </nav>
+
       <div className="sidebar__footer">
-        <div className="sidebar__user-name">{usuario?.nome || "Usuário"}</div>
-        <div className="sidebar__user-role">
-          {usuario?.email || "Sessão ativa"}
-        </div>
-        <button className="sidebar__logout" type="button" onClick={logout}>
-          Sair
+        <div className="sidebar__user-name">{usuario?.nome || 'Usuário autenticado'}</div>
+        <div className="sidebar__user-role">{usuario?.perfil || 'Perfil não informado'}</div>
+        <button className="sidebar__logout" type="button" onClick={handleLogout}>
+          <LogOut size={18} aria-hidden="true" />
+          <span>Sair</span>
         </button>
       </div>
     </aside>
