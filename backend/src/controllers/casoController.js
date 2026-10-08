@@ -42,6 +42,35 @@ function createCasoController(casoService) {
         return next(error);
       }
     },
+    async registrarDose(request, response, next) {
+      try {
+        const codigo = request.params.codigo.toUpperCase();
+        const usuarioId = request.auth?.userId || null;
+        const caso = await casoService.registrarDose(codigo, request.body, usuarioId);
+        return response.status(200).json({ caso });
+      } catch (error) {
+        return next(error);
+      }
+    },
+    async registrarBuscaAtiva(request, response, next) {
+      try {
+        const codigo = request.params.codigo.toUpperCase();
+        const usuarioId = request.auth?.userId || null;
+        const caso = await casoService.registrarBuscaAtiva(codigo, request.body, usuarioId);
+        return response.status(200).json({ caso });
+      } catch (error) {
+        return next(error);
+      }
+    },
+    async salvarSeguimento(request, response, next) {
+      try {
+        const codigo = request.params.codigo.toUpperCase();
+        const caso = await casoService.salvarSeguimento(codigo, request.body);
+        return response.status(200).json({ caso });
+      } catch (error) {
+        return next(error);
+      }
+    },
   };
 }
 
