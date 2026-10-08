@@ -1,21 +1,29 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutGrid, Users, PlusCircle, UserCog, Shield, LogOut } from 'lucide-react';
-import { clearSession, getSession } from '../../services/auth';
+import {
+  LayoutGrid,
+  Users,
+  PlusCircle,
+  UserCog,
+  Shield,
+  LogOut,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import './Sidebar.css';
 
 export default function Sidebar() {
+  const { usuario, logout } = useAuth();
   const navigate = useNavigate();
-  const session = getSession();
-  const usuario = session?.usuario;
   const navItems = [
     { to: '/pendencias', label: 'Pendências', icon: LayoutGrid },
     { to: '/casos/VS-0251', label: 'Casos', icon: Users, matchPrefix: '/casos' },
     { to: '/novo-caso', label: 'Novo caso', icon: PlusCircle },
-    { to: '/administracao', label: 'Administração', icon: UserCog },
+    ...(usuario?.perfil === 'ADMINISTRADOR'
+      ? [{ to: '/administracao', label: 'Administração', icon: UserCog }]
+      : []),
   ];
 
-  const handleLogout = () => {
-    clearSession();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login', { replace: true });
   };
 

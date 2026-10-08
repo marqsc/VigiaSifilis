@@ -4,7 +4,7 @@ const test = require('node:test');
 const { createApp } = require('../src/app');
 
 const config = { corsOrigin: 'http://localhost:3000', jwtSecret: 'segredo-de-teste-com-mais-de-trinta-e-dois-caracteres', jwtExpiresIn: '8h' };
-const app = createApp({ config, authService: {}, pool: { async execute() { return [{ insertId: 1 }]; } } });
+const app = createApp({ config, authService: {} });
 
 test('GET /health returns the API availability status', async () => {
   const server = createServer(app);

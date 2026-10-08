@@ -9,6 +9,16 @@ function createUserRepository(pool) {
       const [rows] = await pool.execute(`SELECT ${USER_COLUMNS} WHERE u.id = ? AND u.ativo = TRUE LIMIT 1`, [id]);
       return rows[0] || null;
     },
+    async listUnitsByUserId(id) {
+      const [rows] = await pool.execute(
+        `SELECT uu.unidade_id AS id
+         FROM usuario_unidades uu
+         INNER JOIN unidades_saude un ON un.id = uu.unidade_id
+         WHERE uu.usuario_id = ?`,
+        [id]
+      );
+      return rows;
+    },
     async createFirstAdministrator({ nome, email, senhaHash }) {
       const connection = await pool.getConnection();
       let transactionStarted = false;

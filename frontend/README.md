@@ -1,17 +1,5 @@
 # React + Vite
 
-## Execução local
-
-Copiar `.env.example` para `.env.local` antes de executar `npm run dev`:
-
-```powershell
-Copy-Item .env.example .env.local
-npm install
-npm run dev
-```
-
-O arquivo `.env.local` não deve ser versionado. No ambiente local padrão, a API é acessada em `http://localhost:3001`. Em Docker, as chamadas permanecem relativas a `/api` e são encaminhadas pelo Nginx.
-
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

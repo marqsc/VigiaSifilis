@@ -1,11 +1,16 @@
 const jwt = require('jsonwebtoken');
-function createAuthenticate({ jwtSecret }) {
-  return (request, response, next) => {
+function createAuthenticate({ jwtSecret, authService }) {
+  return async (request, response, next) => {
     const [scheme, token] = (request.get('authorization') || '').split(' ');
     if (scheme !== 'Bearer' || !token) return response.status(401).json({ erro: 'Não autenticado.' });
     try {
       const payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
-      request.auth = { userId: payload.sub, perfil: payload.perfil };
+      if (authService?.getAuthenticatedContext) {
+        const context = await authService.getAuthenticatedContext(payload.sub);
+        request.auth = { userId: context.usuario.id, perfil: context.usuario.perfil, unidadeIds: context.unidadeIds };
+      } else {
+        request.auth = { userId: payload.sub, perfil: payload.perfil, unidadeIds: [] };
+      }
       return next();
     } catch {
       return response.status(401).json({ erro: 'Não autenticado.' });
