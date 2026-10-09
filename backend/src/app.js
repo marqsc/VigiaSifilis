@@ -5,7 +5,7 @@ const { createApiRoutes } = require('./routes/apiRoutes');
 const { createHealthRoutes } = require('./routes/healthRoutes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 
-function createApp({ config, authService, pool, usuarioRepository, unidadeRepository }) {
+function createApp({ config, authService, pool, usuarioRepository, unidadeRepository, auditoriaRepository }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -26,7 +26,14 @@ function createApp({ config, authService, pool, usuarioRepository, unidadeReposi
   }));
   app.use(express.json({ limit: '16kb' }));
   app.use(createHealthRoutes());
-  app.use('/api', createApiRoutes({ authService, jwtSecret: config.jwtSecret, pool, usuarioRepository, unidadeRepository }));
+  app.use('/api', createApiRoutes({
+    authService,
+    jwtSecret: config.jwtSecret,
+    pool,
+    usuarioRepository,
+    unidadeRepository,
+    auditoriaRepository,
+  }));
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

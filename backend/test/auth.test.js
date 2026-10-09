@@ -9,20 +9,24 @@ const { createAuthService, hashPassword } = require('../src/services/authService
 
 const config = { corsOrigin: 'http://localhost:3000', jwtSecret: 'segredo-de-teste-com-mais-de-trinta-e-dois-caracteres', jwtExpiresIn: '8h' };
 const safeUser = { id: 1, nome: 'Usuário de teste', email: 'usuario@exemplo.com', perfil: 'VIGILANCIA_EPIDEMIOLOGICA' };
-const auditPool = {
-  async execute() { return [{ insertId: 1 }]; },
-  async query(sql) {
-    return sql.includes('COUNT(*)') ? [[{ total: 0 }]] : [[]];
+const auditoriaRepository = {
+  async registrar() { return 1; },
+  async listar({ pagina = 1, tamanhoPagina = 20 }) {
+    return { linhas: [], total: 0, pagina: Number(pagina), tamanhoPagina: Number(tamanhoPagina) };
   },
 };
 
-async function createTestApp() {
+async function createTestApp({ perfil = safeUser.perfil } = {}) {
   const senhaHash = await bcrypt.hash('Senha-ficticia-123', 10);
   const repository = {
     async findActiveByEmail(email) { return email === safeUser.email ? { ...safeUser, senhaHash, ativo: true } : null; },
-    async findActiveById(id) { return String(id) === '1' ? { ...safeUser, senhaHash, ativo: true } : null; },
+    async findActiveById(id) { return String(id) === '1' ? { ...safeUser, perfil, senhaHash, ativo: true } : null; },
   };
-  return createApp({ config, authService: createAuthService({ userRepository: repository, jwtSecret: config.jwtSecret, jwtExpiresIn: config.jwtExpiresIn }) });
+  return createApp({
+    config,
+    authService: createAuthService({ userRepository: repository, jwtSecret: config.jwtSecret, jwtExpiresIn: config.jwtExpiresIn }),
+    auditoriaRepository,
+  });
 }
 
 async function request(app, path, options = {}) {
@@ -73,7 +77,6 @@ test('authorization middleware returns 403 for a disallowed profile', () => {
 });
 
 test('auditoria only allows administrator and epidemiological surveillance profiles', async () => {
-  const app = await createTestApp();
   const profiles = [
     { perfil: 'ADMINISTRADOR', expectedStatus: 200 },
     { perfil: 'VIGILANCIA_EPIDEMIOLOGICA', expectedStatus: 200 },
@@ -81,6 +84,7 @@ test('auditoria only allows administrator and epidemiological surveillance profi
   ];
 
   for (const { perfil, expectedStatus } of profiles) {
+    const app = await createTestApp({ perfil });
     const token = jwt.sign({ perfil }, config.jwtSecret, {
       subject: '1', algorithm: 'HS256', expiresIn: '8h',
     });
@@ -89,6 +93,9 @@ test('auditoria only allows administrator and epidemiological surveillance profi
     });
 
     assert.equal(response.status, expectedStatus, `perfil ${perfil}`);
+    if (expectedStatus === 200) {
+      assert.deepEqual(await response.json(), { linhas: [], total: 0, pagina: 1, tamanhoPagina: 20 });
+    }
     if (expectedStatus === 403) {
       assert.deepEqual(await response.json(), { erro: 'Acesso não autorizado.' });
     }

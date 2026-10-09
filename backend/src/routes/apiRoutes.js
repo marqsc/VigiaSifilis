@@ -15,11 +15,11 @@ const { createUsuarioService } = require('../services/usuarioService');
 const { createUnidadeRoutes } = require('./unidadeRoutes');
 const { createUnidadeController } = require('../controllers/unidadeController');
 
-function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unidadeRepository }) {
+function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unidadeRepository, auditoriaRepository }) {
   const router = express.Router();
 
-  const auditoriaRepository = createAuditoriaRepository(pool);
-  const auditoriaService = createAuditoriaService({ auditoriaRepository });
+  const auditoriaRepositoryResolvido = auditoriaRepository || createAuditoriaRepository(pool);
+  const auditoriaService = createAuditoriaService({ auditoriaRepository: auditoriaRepositoryResolvido });
   const auditoriaController = createAuditoriaController(auditoriaService);
 
   router.use(
