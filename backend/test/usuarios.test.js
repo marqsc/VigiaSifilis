@@ -48,13 +48,25 @@ function createFakes() {
     async listar({ ids, apenasAtivas }) { return UNIDADES.filter((u) => (!ids || ids.includes(u.id)) && (!apenasAtivas || u.ativa)); },
     async findById(id) { return UNIDADES.find((u) => u.id === id) || null; },
   };
-  return { userRepository, usuarioRepository, unidadeRepository, users };
+  const auditoriaRepository = {
+    async registrar() { return 1; },
+    async listar({ pagina = 1, tamanhoPagina = 20 }) {
+      return { linhas: [], total: 0, pagina: Number(pagina), tamanhoPagina: Number(tamanhoPagina) };
+    },
+  };
+  return { userRepository, usuarioRepository, unidadeRepository, auditoriaRepository, users };
 }
 
 function setup() {
   const fakes = createFakes();
   const authService = createAuthService({ userRepository: fakes.userRepository, jwtSecret: config.jwtSecret, jwtExpiresIn: config.jwtExpiresIn });
-  const app = createApp({ config, authService, usuarioRepository: fakes.usuarioRepository, unidadeRepository: fakes.unidadeRepository });
+  const app = createApp({
+    config,
+    authService,
+    usuarioRepository: fakes.usuarioRepository,
+    unidadeRepository: fakes.unidadeRepository,
+    auditoriaRepository: fakes.auditoriaRepository,
+  });
   return { app, ...fakes };
 }
 
@@ -119,6 +131,7 @@ test('validações de criação: senha curta, e-mail inválido, profissional sem
   const token = tokenDe(1);
   const r = await call(app, 'POST', '/api/usuarios', { token, body: { nome: 'A', email: 'x', senha: 'curta', perfil: 'PROFISSIONAL_UNIDADE' } });
   assert.equal(r.status, 400);
+  assert.equal(r.body.erro, 'Dados inválidos.');
   assert.deepEqual(Object.keys(r.body.campos).sort(), ['email', 'nome', 'senha', 'unidadeIds']);
   const perfilRuim = await call(app, 'POST', '/api/usuarios', { token, body: { ...novo, perfil: 'ROOT' } });
   assert.equal(perfilRuim.status, 400);
