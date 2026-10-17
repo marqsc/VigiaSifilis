@@ -52,6 +52,16 @@ function createCasoController(casoService) {
         return next(error);
       }
     },
+    async listarDoses(request, response, next) {
+      try {
+        const codigo = request.params.codigo.toUpperCase();
+        const doses = await casoService.listarDoses(codigo);
+        if (doses === null) return response.status(404).json({ erro: 'Caso não encontrado.' });
+        return response.status(200).json({ doses });
+      } catch (error) {
+        return next(error);
+      }
+    },
     async registrarBuscaAtiva(request, response, next) {
       try {
         const codigo = request.params.codigo.toUpperCase();

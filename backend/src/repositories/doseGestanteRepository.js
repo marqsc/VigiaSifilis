@@ -6,24 +6,36 @@ function createDoseGestanteRepository(pool) {
       const [rows] = await pool.execute('SELECT * FROM doses_gestante WHERE id = ? LIMIT 1', [id]);
       return toDoseGestante(rows[0]);
     },
+
     async listByAcompanhamentoId(acompanhamentoId) {
       const [rows] = await pool.execute(
-        'SELECT * FROM doses_gestante WHERE acompanhamento_id = ? ORDER BY numero_dose', [acompanhamentoId]
+        'SELECT * FROM doses_gestante WHERE acompanhamento_id = ? ORDER BY criado_em ASC',
+        [acompanhamentoId],
       );
       return rows.map(toDoseGestante);
     },
-    async upsert({ acompanhamentoId, numeroDose, dataPrevista = null, dataAplicada = null,
-      status = 'PENDENTE', unidadeAplicacao = null, responsavel = null, registradoPor = null }) {
-      const [result] = await pool.execute(`
-        INSERT INTO doses_gestante
-          (acompanhamento_id, numero_dose, data_prevista, data_aplicada, status, unidade_aplicacao, responsavel, registrado_por)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE data_prevista = VALUES(data_prevista), data_aplicada = VALUES(data_aplicada),
-          status = VALUES(status), unidade_aplicacao = VALUES(unidade_aplicacao), responsavel = VALUES(responsavel),
-          registrado_por = VALUES(registrado_por)`,
-      [acompanhamentoId, numeroDose, dataPrevista, dataAplicada, status, unidadeAplicacao, responsavel, registradoPor]);
+
+    async create({
+      acompanhamentoId,
+      situacao,
+      dataPrevista = null,
+      dataAplicada = null,
+      dataInterrupcao = null,
+      origemInformacao,
+      observacao = null,
+      registradoPor = null,
+    }) {
+      const [result] = await pool.execute(
+        `INSERT INTO doses_gestante
+           (acompanhamento_id, situacao, data_prevista, data_aplicada,
+            data_interrupcao, origem_informacao, observacao, registrado_por)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [acompanhamentoId, situacao, dataPrevista, dataAplicada,
+          dataInterrupcao, origemInformacao, observacao, registradoPor],
+      );
       const [rows] = await pool.execute(
-        'SELECT * FROM doses_gestante WHERE acompanhamento_id = ? AND numero_dose = ? LIMIT 1', [acompanhamentoId, numeroDose]
+        'SELECT * FROM doses_gestante WHERE id = ? LIMIT 1',
+        [result.insertId],
       );
       return toDoseGestante(rows[0]);
     },
