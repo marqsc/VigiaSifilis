@@ -5,44 +5,45 @@
 -- operacionais independentes (append-only) conforme contrato aprovado.
 -- ============================================================
 
--- 1. Remover a chave única (acompanhamento_id, numero_dose)
+-- 1. Criar índice explícito em acompanhamento_id antes de remover a unique key,
+--    pois o MySQL exige um índice para manter a foreign key fk_doses_acompanhamento.
+ALTER TABLE doses_gestante
+  ADD INDEX idx_doses_acompanhamento (acompanhamento_id);
+
+-- 2. Remover a chave única (acompanhamento_id, numero_dose)
 --    O contrato exige que múltiplos eventos sejam permitidos por caso;
 --    não há mais identificação por número de dose.
 ALTER TABLE doses_gestante
   DROP INDEX uq_doses_acomp_numero;
 
--- 2. Tornar numero_dose nullable (pode conter NULL para eventos novos)
---    ou remover — mantemos nullable para compatibilidade com dados existentes.
+-- 3. Tornar numero_dose nullable (pode conter NULL para eventos novos)
+--    para compatibilidade com dados legados existentes.
 ALTER TABLE doses_gestante
   MODIFY COLUMN numero_dose TINYINT UNSIGNED NULL;
 
--- 3. Alterar o ENUM de status para as situações do contrato.
---    Valores anteriores: PENDENTE, APLICADA, ATRASADA
---    Valores novos:      PREVISTA, APLICADA, INTERROMPIDA
+-- 4. Adicionar colunas novas com defaults transitórios para acomodar registros legados
 ALTER TABLE doses_gestante
-  MODIFY COLUMN status ENUM('PREVISTA','APLICADA','INTERROMPIDA') NOT NULL;
-
--- 4. Adicionar coluna data_interrupcao (obrigatória quando situacao=INTERROMPIDA)
-ALTER TABLE doses_gestante
-  ADD COLUMN data_interrupcao DATE NULL
-  AFTER data_aplicada;
-
--- 5. Adicionar coluna origem_informacao (obrigatória em todo evento)
-ALTER TABLE doses_gestante
+  ADD COLUMN data_interrupcao DATE NULL AFTER data_aplicada,
   ADD COLUMN origem_informacao ENUM(
     'ATENDIMENTO_UNIDADE',
     'PEC',
     'PLANILHA_VIEP',
     'OUTRA_FONTE'
-  ) NOT NULL
-  AFTER data_interrupcao;
+  ) NOT NULL DEFAULT 'ATENDIMENTO_UNIDADE' AFTER data_interrupcao,
+  ADD COLUMN observacao TEXT NULL AFTER origem_informacao;
 
--- 6. Adicionar coluna observacao (texto livre, opcional)
+-- 5. Expandir o ENUM temporariamente para permitir normalizar status legados
 ALTER TABLE doses_gestante
-  ADD COLUMN observacao TEXT NULL
-  AFTER origem_informacao;
+  MODIFY COLUMN status ENUM('PENDENTE','APLICADA','ATRASADA','PREVISTA','INTERROMPIDA') NOT NULL DEFAULT 'PREVISTA';
 
--- 7. Renomear status -> situacao para alinhar com a nomenclatura do contrato.
---    (Feito por último para evitar conflito com o ALTER COLUMN acima.)
+UPDATE doses_gestante
+  SET status = 'PREVISTA'
+  WHERE status = 'PENDENTE';
+
+UPDATE doses_gestante
+  SET status = 'INTERROMPIDA'
+  WHERE status = 'ATRASADA';
+
+-- 6. Renomear status -> situacao e aplicar os valores finais do contrato
 ALTER TABLE doses_gestante
   CHANGE COLUMN status situacao ENUM('PREVISTA','APLICADA','INTERROMPIDA') NOT NULL;
