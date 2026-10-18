@@ -150,59 +150,141 @@
   color: #DC2626;
 }
 
-/* Doses Table */
-.doses-table {
-  display: flex;
-  flex-direction: column;
+.doses-history {
   margin-bottom: 20px;
 }
 
-.dose-row {
-  display: grid;
-  grid-template-columns: 120px 1fr 1fr 100px;
-  align-items: center;
-  padding: 16px 0;
-  border-bottom: 1px solid #F3F4F6;
-}
-
-.dose-row:last-child {
-  border-bottom: none;
-}
-
-.dose-row__col {
+.doses-history__header {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
 }
 
-.dose-row__col--dose {
-  flex-direction: row;
-  align-items: center;
+.doses-history__header .btn {
+  gap: 7px;
+  flex-shrink: 0;
 }
 
-.dose-name {
-  font-size: 0.9375rem;
+.doses-history__title {
+  margin: 0;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--color-text-title);
 }
 
-.dose-label {
-  font-size: 0.75rem;
+.doses-history__subtitle {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.dose-list-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 96px;
+  padding: 20px;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+  background: #F9FAFB;
+  border: 1px solid #E5E7EB;
+  border-radius: var(--border-radius-md);
+}
+
+.dose-list-state--empty {
   color: var(--color-text-subtle);
 }
 
-.dose-value {
-  font-size: 0.9375rem;
-  font-weight: 700;
+.dose-list-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.dose-success-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  color: #166534;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  border-radius: var(--border-radius-md);
+  font-size: 0.875rem;
+}
+
+.dose-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dose-event {
+  padding: 14px 16px;
+  border: 1px solid #E5E7EB;
+  border-radius: var(--border-radius-md);
+  background: #FFFFFF;
+}
+
+.dose-event__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dose-event__id {
+  color: var(--color-text-subtle);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.dose-event__details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.dose-event__details dt {
+  margin-bottom: 3px;
+  color: var(--color-text-subtle);
+  font-size: 0.75rem;
+}
+
+.dose-event__details dd {
+  margin: 0;
   color: var(--color-text-title);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.dose-row__col--status {
-  align-items: flex-end;
+.dose-event__observation {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #F3F4F6;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
-.tratamento-alert {
-  margin-top: 12px;
+.dose-refresh--loading {
+  animation: dose-refresh-spin 1s linear infinite;
+}
+
+@keyframes dose-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .reinicio-aviso-box {
@@ -792,6 +874,22 @@
   }
 }
 
+@media (max-width: 700px) {
+  .dose-event__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .doses-history__header {
+    align-items: flex-start;
+  }
+
+  .dose-event__details {
+    grid-template-columns: 1fr;
+  }
+}
+
 .caso-state-box {
   display: flex;
   flex-direction: column;
@@ -814,4 +912,3 @@
 .caso-global-error {
   margin-bottom: 20px;
 }
-

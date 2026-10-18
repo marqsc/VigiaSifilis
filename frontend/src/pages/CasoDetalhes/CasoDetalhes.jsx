@@ -8,8 +8,10 @@ import AlertBox from '../../components/common/AlertBox';
 import ModalRegistrarDose from '../../components/casos/ModalRegistrarDose';
 import ModalBuscaAtiva from '../../components/casos/ModalBuscaAtiva';
 import { initialCasoData } from '../../data/mockCaso';
+import { useAuth } from '../../context/AuthContext';
 import {
   getCaso,
+  listarDoses,
   registrarDose,
   registrarBuscaAtiva,
   salvarSeguimento,
@@ -28,14 +30,65 @@ import {
 } from 'lucide-react';
 import './CasoDetalhes.css';
 
+const SITUACAO_DOSE_LABEL = {
+  PREVISTA: 'Prevista',
+  APLICADA: 'Aplicada',
+  INTERROMPIDA: 'Interrompida',
+};
+
+const ORIGEM_DOSE_LABEL = {
+  ATENDIMENTO_UNIDADE: 'Atendimento na unidade',
+  PEC: 'PEC',
+  PLANILHA_VIEP: 'Planilha VIEP',
+  OUTRA_FONTE: 'Outra fonte',
+};
+
+function formatarDataDose(data) {
+  if (!data) return '—';
+  if (data instanceof Date && !Number.isNaN(data.getTime())) {
+    return `${String(data.getUTCDate()).padStart(2, '0')}/${String(data.getUTCMonth() + 1).padStart(2, '0')}/${data.getUTCFullYear()}`;
+  }
+  if (typeof data !== 'string') return '—';
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(data)) return data;
+  const iso = data.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : data;
+}
+
+function formatarDataHoraDose(data) {
+  if (!data) return '—';
+  const date = new Date(data);
+  if (Number.isNaN(date.getTime())) return formatarDataDose(data);
+  return new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+function obterDataOperacional(dose) {
+  const campos = [
+    ['dataPrevista', 'Data prevista'],
+    ['dataAplicada', 'Data da aplicação'],
+    ['dataInterrupcao', 'Data da interrupção'],
+  ];
+  const campo = campos.find(([nome]) => dose[nome]);
+  return campo
+    ? { label: campo[1], valor: formatarDataDose(dose[campo[0]]) }
+    : { label: 'Data do evento', valor: '—' };
+}
+
 export default function CasoDetalhes() {
   const { id } = useParams();
   const codigoCaso = id ? id.toUpperCase() : 'VS-0251';
+  const { usuario } = useAuth();
 
   const [caso, setCaso] = useState(initialCasoData);
   const [loading, setLoading] = useState(true);
   const [erroCarregamento, setErroCarregamento] = useState(null);
+  const [doses, setDoses] = useState([]);
+  const [loadingDoses, setLoadingDoses] = useState(true);
+  const [erroDoses, setErroDoses] = useState(null);
   const [erroOperacao, setErroOperacao] = useState(null);
+  const [sucessoDose, setSucessoDose] = useState(null);
   const [salvando, setSalvando] = useState(false);
 
   const [activeTab, setActiveTab] = useState('tratamento');
@@ -43,6 +96,19 @@ export default function CasoDetalhes() {
   const [isModalBuscaOpen, setIsModalBuscaOpen] = useState(false);
   const [seguimentoForm, setSeguimentoForm] = useState(initialCasoData.seguimento);
   const [feedbackSeguimento, setFeedbackSeguimento] = useState(false);
+
+  const carregarDoses = useCallback(async () => {
+    setLoadingDoses(true);
+    setErroDoses(null);
+    try {
+      setDoses(await listarDoses(codigoCaso));
+    } catch (err) {
+      console.error('Erro ao carregar histórico de doses:', err);
+      setErroDoses(err.message || 'Não foi possível carregar o histórico de doses.');
+    } finally {
+      setLoadingDoses(false);
+    }
+  }, [codigoCaso]);
 
   const carregarCaso = useCallback(async () => {
     setLoading(true);
@@ -63,7 +129,8 @@ export default function CasoDetalhes() {
 
   useEffect(() => {
     carregarCaso();
-  }, [carregarCaso]);
+    carregarDoses();
+  }, [carregarCaso, carregarDoses]);
 
   const tabs = [
     { id: 'resumo', label: 'Resumo' },
@@ -134,62 +201,23 @@ export default function CasoDetalhes() {
     }
   }
 
-  // Handler para salvar aplicação de dose via Pop-up Modal e API
-  async function handleSalvarDose({ doseId, dataAplicacao, unidade, responsavel, reiniciado, justificativaReinicio }) {
+  async function handleSalvarDose(payload) {
     setSalvando(true);
     setErroOperacao(null);
+    setSucessoDose(null);
     try {
-      const casoAtualizado = await registrarDose(codigoCaso, {
-        doseId,
-        dataAplicacao,
-        unidade,
-        responsavel,
-        reiniciado,
-        justificativaReinicio,
-      });
+      const casoAtualizado = await registrarDose(codigoCaso, payload);
       setCaso(casoAtualizado);
-      if (casoAtualizado.seguimento) {
-        setSeguimentoForm(casoAtualizado.seguimento);
+      if (Array.isArray(casoAtualizado.tratamento?.doses)) {
+        setDoses(casoAtualizado.tratamento.doses);
       }
+      setSucessoDose('Evento de dose registrado com sucesso.');
+      await carregarDoses();
+      return true;
     } catch (err) {
       console.error('Erro ao salvar dose na API:', err);
-      // Fallback local gracioso
-      setCaso((prev) => {
-        const updatedDoses = prev.tratamento.doses.map((d) => {
-          if (d.id === doseId) {
-            return {
-              ...d,
-              aplicada: dataAplicacao,
-              status: 'Aplicada',
-              variant: 'success',
-              unidade,
-              responsavel,
-            };
-          }
-          return d;
-        });
-
-        const todasAplicadas = updatedDoses.every((d) => d.status === 'Aplicada');
-
-        return {
-          ...prev,
-          tratamento: {
-            ...prev.tratamento,
-            doses: updatedDoses,
-            reiniciado,
-            justificativaReinicio: reiniciado === 'SIM' ? justificativaReinicio : prev.tratamento.justificativaReinicio,
-          },
-          buscaAtiva: {
-            ...prev.buscaAtiva,
-            necessidadeBuscaAtiva: todasAplicadas ? 'NÃO' : prev.buscaAtiva.necessidadeBuscaAtiva,
-            prazoPendencia: todasAplicadas ? 'Esquema completo' : prev.buscaAtiva.prazoPendencia,
-            pendenciaDescricao: todasAplicadas
-              ? 'Todas as doses foram registradas e aplicadas na unidade.'
-              : prev.buscaAtiva.pendenciaDescricao,
-          },
-        };
-      });
-      setErroOperacao(`Aviso: dose salva em memória (${err.message}).`);
+      setErroOperacao(`Não foi possível registrar o evento de dose: ${err.message}`);
+      return false;
     } finally {
       setSalvando(false);
     }
@@ -262,6 +290,11 @@ export default function CasoDetalhes() {
       {erroOperacao && (
         <AlertBox variant="warning" className="caso-global-error">
           {erroOperacao}
+        </AlertBox>
+      )}
+      {erroCarregamento && (
+        <AlertBox variant="warning" className="caso-global-error">
+          Não foi possível carregar os dados atuais do caso. Os dados de demonstração estão sendo exibidos: {erroCarregamento}
         </AlertBox>
       )}
 
@@ -340,10 +373,18 @@ export default function CasoDetalhes() {
                 <p className="tratamento-card__subtitle">{caso.tratamento.medicamento}</p>
               </div>
 
-              {/* Botão de Registro abrindo o Pop-up Modal */}
-              <Button variant="primary" onClick={() => setIsModalDoseOpen(true)}>
-                Registrar dose
-              </Button>
+              {['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA'].includes(usuario?.perfil) && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setErroOperacao(null);
+                    setSucessoDose(null);
+                    setIsModalDoseOpen(true);
+                  }}
+                >
+                  Registrar dose
+                </Button>
+              )}
             </div>
 
             {/* Informações detalhadas do esquema prescrito */}
@@ -366,35 +407,90 @@ export default function CasoDetalhes() {
               )}
             </div>
 
-            {/* Tabela de Doses (1ª dose, 2ª dose, 3ª dose) */}
-            <div className="doses-table">
-              {caso.tratamento.doses.map((dose) => (
-                <div key={dose.id} className="dose-row">
-                  <div className="dose-row__col dose-row__col--dose">
-                    <span className="dose-name">{dose.numero}</span>
-                  </div>
-
-                  <div className="dose-row__col">
-                    <span className="dose-label">Prevista</span>
-                    <span className="dose-value">{dose.prevista}</span>
-                  </div>
-
-                  <div className="dose-row__col">
-                    <span className="dose-label">Aplicada</span>
-                    <span className="dose-value">{dose.aplicada || '—'}</span>
-                  </div>
-
-                  <div className="dose-row__col dose-row__col--status">
-                    <Badge variant={dose.variant}>{dose.status}</Badge>
-                  </div>
+            <section className="doses-history" aria-labelledby="doses-history-title">
+              <div className="doses-history__header">
+                <div>
+                  <h3 id="doses-history-title" className="doses-history__title">Histórico operacional de doses</h3>
+                  <p className="doses-history__subtitle">Registros apresentados conforme retornados pela API.</p>
                 </div>
-              ))}
-            </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={carregarDoses}
+                  disabled={loadingDoses}
+                  aria-label="Atualizar histórico de doses"
+                >
+                  <RefreshCw size={15} className={loadingDoses ? 'dose-refresh--loading' : ''} />
+                  Atualizar
+                </Button>
+              </div>
 
-            {/* Alerta de intervalo clínico de 9 dias */}
-            <AlertBox variant="warning" className="tratamento-alert">
-              Se o intervalo ultrapassar 9 dias, sinalize reinício do esquema e registre a justificativa.
-            </AlertBox>
+              {sucessoDose && (
+                <div className="dose-success-message" role="status">
+                  <CheckCircle2 size={18} />
+                  {sucessoDose}
+                </div>
+              )}
+
+              {loadingDoses ? (
+                <div className="dose-list-state" role="status">
+                  <Activity size={22} />
+                  Carregando histórico de doses...
+                </div>
+              ) : erroDoses ? (
+                <div className="dose-list-error">
+                  <AlertBox variant="warning">
+                    Não foi possível carregar o histórico de doses: {erroDoses}
+                  </AlertBox>
+                  <Button variant="outline" size="sm" onClick={carregarDoses}>
+                    Tentar novamente
+                  </Button>
+                </div>
+              ) : doses.length === 0 ? (
+                <div className="dose-list-state dose-list-state--empty">
+                  Nenhum evento de dose registrado.
+                </div>
+              ) : (
+                <div className="dose-event-list">
+                  {doses.map((dose) => {
+                    const dataOperacional = obterDataOperacional(dose);
+                    const situacao = dose.situacao;
+                    const variant = situacao === 'APLICADA'
+                      ? 'success'
+                      : situacao === 'INTERROMPIDA'
+                      ? 'warning'
+                      : 'neutral';
+                    return (
+                      <article className="dose-event" key={dose.id}>
+                        <div className="dose-event__header">
+                          <span className="dose-event__id">Evento #{dose.id}</span>
+                          <Badge variant={variant}>
+                            {SITUACAO_DOSE_LABEL[situacao] || situacao || 'Situação não informada'}
+                          </Badge>
+                        </div>
+                        <dl className="dose-event__details">
+                          <div>
+                            <dt>{dataOperacional.label}</dt>
+                            <dd>{dataOperacional.valor}</dd>
+                          </div>
+                          <div>
+                            <dt>Origem da informação</dt>
+                            <dd>{ORIGEM_DOSE_LABEL[dose.origemInformacao] || dose.origemInformacao || '—'}</dd>
+                          </div>
+                          <div>
+                            <dt>Registrado em</dt>
+                            <dd>{formatarDataHoraDose(dose.criadoEm)}</dd>
+                          </div>
+                        </dl>
+                        {dose.observacao && (
+                          <p className="dose-event__observation">{dose.observacao}</p>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
             {caso.tratamento.reiniciado === 'SIM' && caso.tratamento.justificativaReinicio && (
               <div className="reinicio-aviso-box">
@@ -942,8 +1038,8 @@ export default function CasoDetalhes() {
       <ModalRegistrarDose
         isOpen={isModalDoseOpen}
         onClose={() => setIsModalDoseOpen(false)}
-        doses={caso.tratamento.doses}
         onSalvarDose={handleSalvarDose}
+        salvando={salvando}
       />
 
       <ModalBuscaAtiva
