@@ -1,18 +1,18 @@
 require('dotenv').config();
 
 const { createDatabasePool, getDatabaseConfig } = require('../src/config/database');
-const pool = createDatabasePool(getDatabaseConfig(process.env));
 
-async function seedCasoExemplo() {
-  const connection = await pool.getConnection();
+async function seedCasoExemplo({ pool = null, logger = console } = {}) {
+  const databasePool = pool ?? createDatabasePool(getDatabaseConfig(process.env));
+  const connection = await databasePool.getConnection();
   try {
     await connection.beginTransaction();
 
     const [existing] = await connection.execute('SELECT id FROM casos WHERE codigo = ? LIMIT 1', ['VS-0251']);
     if (existing.length > 0) {
-      console.log('Caso VS-0251 já existe no banco de dados.');
+      logger.log('Caso VS-0251 já existe no banco de dados.');
       await connection.rollback();
-      return;
+      return { provisionado: false, codigo: 'VS-0251' };
     }
 
     // 1. Paciente
@@ -98,11 +98,11 @@ async function seedCasoExemplo() {
 
     // 4. Doses
     await connection.execute(`
-      INSERT INTO doses_gestante (acompanhamento_id, numero_dose, data_prevista, data_aplicada, status, unidade_aplicacao, responsavel)
+      INSERT INTO doses_gestante (acompanhamento_id, numero_dose, data_prevista, data_aplicada, situacao, unidade_aplicacao, responsavel)
       VALUES
         (?, 1, '2026-08-12', '2026-08-12', 'APLICADA', 'APS Norte · Equipe 04', 'Enfª. Carla Santos'),
         (?, 2, '2026-08-19', '2026-08-19', 'APLICADA', 'APS Norte · Equipe 04', 'Enfª. Carla Santos'),
-        (?, 3, '2026-08-26', NULL, 'PENDENTE', NULL, NULL)
+        (?, 3, '2026-08-26', NULL, 'PREVISTA', NULL, NULL)
     `, [acompId, acompId, acompId]);
 
     // 5. VDRL Seguimento
@@ -120,15 +120,24 @@ async function seedCasoExemplo() {
     `, [acompId, acompId]);
 
     await connection.commit();
-    console.log('Caso de exemplo VS-0251 provisionado com sucesso!');
+    logger.log('Caso de exemplo VS-0251 provisionado com sucesso!');
+    return { provisionado: true, codigo: 'VS-0251' };
   } catch (error) {
     await connection.rollback();
-    console.error('Erro ao provisionar caso de exemplo:', error.message);
-    process.exitCode = 1;
+    logger.error('Erro ao provisionar caso de exemplo:', error.message);
+    throw error;
   } finally {
     connection.release();
-    await pool.end();
+    if (!pool) {
+      await databasePool.end();
+    }
   }
 }
 
-seedCasoExemplo();
+if (require.main === module) {
+  seedCasoExemplo({ logger: console }).catch((error) => {
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { seedCasoExemplo };
