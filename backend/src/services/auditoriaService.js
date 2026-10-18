@@ -1,3 +1,4 @@
+
 const EVENTOS = {
   LOGIN_SUCCESS: 'LOGIN_SUCCESS',
   LOGIN_FAILURE: 'LOGIN_FAILURE',
@@ -12,20 +13,42 @@ const EVENTOS = {
 };
 
 function createAuditoriaService({ auditoriaRepository }) {
-
-  async function registrarEvento({ usuarioId, entidade, entidadeId, acao, detalhes, request }) {
+  async function registrarEvento({
+    usuarioId,
+    entidade,
+    entidadeId,
+    acao,
+    detalhes,
+    request,
+  }) {
     if (!Object.values(EVENTOS).includes(acao)) {
-      console.warn(`[auditoria] evento nao catalogado: ${acao}`);
+      console.warn(
+        '[auditoria] tentativa de registrar evento não catalogado'
+      );
+      return;
     }
 
     const ipOrigem = request
-      ? (request.get?.('x-forwarded-for') || request.socket?.remoteAddress || null)
+      ? (
+          request.get?.('x-forwarded-for') ||
+          request.socket?.remoteAddress ||
+          null
+        )
       : null;
 
     try {
-      await auditoriaRepository.registrar({ usuarioId, entidade, entidadeId, acao, detalhes, ipOrigem });
-    } catch (erro) {
-      console.error('[auditoria] falha ao registrar evento', { acao, entidade, erro: erro.message });
+      await auditoriaRepository.registrar({
+        usuarioId,
+        entidade,
+        entidadeId,
+        acao,
+        detalhes,
+        ipOrigem,
+      });
+    } catch {
+      console.error(
+        '[auditoria] falha ao registrar evento de auditoria'
+      );
     }
   }
 
