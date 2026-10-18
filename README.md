@@ -15,69 +15,122 @@ Base inicial do sistema de acompanhamento de casos de sífilis em gestantes.
 
 ## Preparação do banco de dados local
 
-As migrations são **manuais nesta sprint**. Não existe executor automático no projeto. O Docker Compose sobe a API e a interface, mas não cria, recria nem remove o MySQL; use o contêiner local `DB-VigiaSifilis`.
+### Configuração do banco de dados
 
-1. Copie `backend/.env.example` para `backend/.env` e preencha localmente `DB_PASSWORD` e `JWT_SECRET`. Para executar a API por Docker, copie também `.env.docker.example` para `.env.docker` e preencha as mesmas variáveis necessárias. Não versione esses arquivos.
+O projeto utiliza um banco de dados MySQL executado no contêiner local `DB-VigiaSifilis`, publicado na porta `3307`. As migrations são executadas manualmente nesta sprint; o Docker Compose não cria nem remove o banco de dados.
 
-2. Confirme que o contêiner existe e inicie-o:
+Para configurar o ambiente:
+
+1. Confirme que o contêiner MySQL existe e está em execução:
 
    ```powershell
    docker ps -a --filter "name=DB-VigiaSifilis"
-   docker start DB-VigiaSifilis
    docker ps --filter "name=DB-VigiaSifilis"
    ```
 
-3. Copie as migrations para o contêiner:
+2. Em uma instalação nova, configure o banco de dados e as permissões do usuário da aplicação conforme os valores definidos em `DB_NAME` e `DB_USER`. Não recrie um banco que contenha dados necessários.
 
-   ```powershell
-   docker cp backend/db/migrations/001_create_roles_and_users.sql DB-VigiaSifilis:/tmp/001_create_roles_and_users.sql
-   docker cp backend/db/migrations/002_create_audit_log.sql DB-VigiaSifilis:/tmp/002_create_audit_log.sql
-   docker cp backend/db/migrations/003_create_acompanhamento_e_vdrl.sql DB-VigiaSifilis:/tmp/003_create_acompanhamento_e_vdrl.sql
-   ```
+3. Configure as variáveis de ambiente localmente. Para executar a aplicação com Docker Compose, copie `.env.docker.example` para `.env.docker` e preencha `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `JWT_SECRET`. Não versione arquivos de ambiente, credenciais ou segredos.
 
-4. **Somente em uma base nova**, crie o banco com um usuário administrador do MySQL. A senha será solicitada no terminal; nunca a registre no README, em arquivos de ambiente ou em commits. O exemplo usa `vigiasifilis`; substitua-o se `DB_NAME` tiver outro valor:
+### Migrations do banco de dados
 
-   ```powershell
-   docker exec -it DB-VigiaSifilis mysql -u <usuario-administrador> -p
-   ```
+Em uma instalação nova, execute as migrations abaixo na ordem indicada:
 
-   ```sql
-   CREATE DATABASE IF NOT EXISTS vigiasifilis CHARACTER SET utf8mb4;
-   ```
+1. `backend/db/migrations/001_create_roles_and_users.sql`
+2. `backend/db/migrations/002_create_audit_log.sql`
+3. `backend/db/migrations/003_create_acompanhamento_e_vdrl.sql`
+4. `backend/db/migrations/004_create_unidades_e_vinculos.sql`
 
-5. Após o banco existir e o usuário definido em `DB_USER` já possuir permissão sobre ele, conecte-se com esse usuário para aplicar as migrations. A senha será solicitada no terminal:
+Para executar os arquivos, copie-os para o contêiner MySQL:
 
-   ```powershell
-   docker exec -it DB-VigiaSifilis mysql -u <valor-de-DB_USER> -p vigiasifilis
-   ```
+```powershell
+docker cp backend/db/migrations/001_create_roles_and_users.sql DB-VigiaSifilis:/tmp/001_create_roles_and_users.sql
+docker cp backend/db/migrations/002_create_audit_log.sql DB-VigiaSifilis:/tmp/002_create_audit_log.sql
+docker cp backend/db/migrations/003_create_acompanhamento_e_vdrl.sql DB-VigiaSifilis:/tmp/003_create_acompanhamento_e_vdrl.sql
+docker cp backend/db/migrations/004_create_unidades_e_vinculos.sql DB-VigiaSifilis:/tmp/004_create_unidades_e_vinculos.sql
+```
 
-   No prompt do MySQL, execute:
+Conecte-se ao banco utilizando o usuário configurado para a aplicação:
 
-   ```sql
-   SOURCE /tmp/001_create_roles_and_users.sql;
-   SOURCE /tmp/002_create_audit_log.sql;
-   SOURCE /tmp/003_create_acompanhamento_e_vdrl.sql;
-   ```
+```powershell
+docker exec -it DB-VigiaSifilis mysql -u <usuario-do-banco> -p <nome-do-banco>
+```
 
-   A ordem é obrigatória: `001` cria usuários e perfis; `002` referencia usuários para auditoria; `003` referencia usuários para acompanhamento. Não reaplique migrations já executadas em uma base com dados.
+Substitua os valores entre `< >` pelos valores locais. No prompt do MySQL, execute:
 
-6. Ainda no MySQL, confirme as tabelas esperadas:
+```sql
+SOURCE /tmp/001_create_roles_and_users.sql;
+SOURCE /tmp/002_create_audit_log.sql;
+SOURCE /tmp/003_create_acompanhamento_e_vdrl.sql;
+SOURCE /tmp/004_create_unidades_e_vinculos.sql;
+```
 
-   ```sql
-   SHOW TABLES;
-   ```
+O MySQL solicitará a senha ao estabelecer a conexão. Execute as migrations somente em uma base que ainda não tenha recebido essas alterações; não as reaplique em um banco existente com dados.
 
-   A lista deve incluir, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento` e `busca_ativa_contatos`.
+### Seed de unidades fictícias
 
-7. Valide que a API consegue abrir a conexão usando as variáveis de `backend/.env`:
+O seed oficial de unidades fictícias para desenvolvimento e demonstração é `backend/db/seeds/dev_unidades_ficticias.sql`.
 
-   ```powershell
-   cd backend
-   npm install
-   npm run db:check
-   ```
+Para executá-lo, copie o arquivo para o contêiner:
 
-   O resultado esperado é `Database connection successful.`. Para validar a saúde HTTP após iniciar a API (`npm run dev`), acesse `http://localhost:3001/health`.
+```powershell
+docker cp backend/db/seeds/dev_unidades_ficticias.sql DB-VigiaSifilis:/tmp/dev_unidades_ficticias.sql
+```
+
+Conecte-se ao banco de desenvolvimento e execute:
+
+```sql
+SOURCE /tmp/dev_unidades_ficticias.sql;
+```
+
+O seed utiliza o CNES para atualizar unidades existentes em vez de duplicá-las. O arquivo `backend/db/seeds/dev_unidades.sql` foi removido para evitar duas fontes de dados concorrentes.
+
+### Caso fictício de demonstração
+
+O script `backend/scripts/seed-caso-exemplo.js` pode ser utilizado para criar um caso de demonstração. Revise os dados e as condições de execução antes de utilizá-lo, exclusivamente no banco de desenvolvimento.
+
+### Tabelas esperadas
+
+Após a execução das quatro migrations, devem existir as seguintes tabelas:
+
+- `perfis`
+- `usuarios`
+- `auditoria`
+- `pacientes`
+- `casos`
+- `acompanhamentos`
+- `doses_gestante`
+- `vdrl_seguimento`
+- `busca_ativa_contatos`
+- `unidades_saude`
+- `usuario_unidades`
+
+Para conferir as tabelas no MySQL:
+
+```sql
+SHOW TABLES;
+```
+
+## Inicialização da aplicação com Docker
+
+Com o MySQL configurado e o arquivo `.env.docker` preenchido, execute os comandos abaixo na raiz do projeto.
+
+Para construir as imagens e iniciar a API e a interface:
+
+```powershell
+docker compose --env-file .env.docker up -d --build
+```
+
+Para verificar o estado dos serviços:
+
+```powershell
+docker compose --env-file .env.docker ps
+```
+
+A interface fica disponível em `http://localhost:3000` e a API em `http://localhost:3001`. Para verificar a saúde da API, acesse `http://localhost:3001/health`.
+
+Utilize exclusivamente dados fictícios no ambiente de demonstração. Nunca versione credenciais, segredos ou dados pessoais reais.
+
 
 ## Configuração local
 
