@@ -116,7 +116,10 @@ function isDuplicateEntry(error) {
   return error?.code === 'ER_DUP_ENTRY';
 }
 
-function createCasoService({ pool }) {
+const SITUACOES_DOSE = ['PREVISTA', 'APLICADA', 'INTERROMPIDA'];
+const ORIGENS_DOSE = ['ATENDIMENTO_UNIDADE', 'PEC', 'PLANILHA_VIEP', 'OUTRA_FONTE'];
+
+function createCasoService({ pool, auditoriaService = null }) {
   const casoRepository = createCasoRepository(pool);
   const acompanhamentoRepository = createAcompanhamentoRepository(pool);
   const doseGestanteRepository = createDoseGestanteRepository(pool);
@@ -261,55 +264,83 @@ function createCasoService({ pool }) {
 
     async registrarDose(codigo, input, usuarioId = null) {
       if (!input || typeof input !== 'object') throw invalidData('Dados da dose inválidos.');
-      const numeroDose = Number(input.doseId || input.numeroDose);
-      if (!Number.isInteger(numeroDose) || numeroDose < 1 || numeroDose > 3) {
-        throw invalidData('Número da dose inválido.');
+
+      // Validar situacao (obrigatória)
+      const { situacao } = input;
+      if (!SITUACOES_DOSE.includes(situacao)) {
+        throw invalidData(
+          'situacao inválida. Valores permitidos: PREVISTA, APLICADA, INTERROMPIDA.',
+        );
       }
 
-      const dataAplicada = parseDateToIso(input.dataAplicacao) || new Date().toISOString().slice(0, 10);
-      const unidadeAplicacao = (input.unidade || '').trim() || null;
-      const responsavel = (input.responsavel || '').trim() || null;
-      const reiniciado = input.reiniciado === 'SIM';
-      const justificativaReinicio = reiniciado ? (input.justificativaReinicio || '').trim() : null;
+      // Validar origemInformacao (obrigatória)
+      const { origemInformacao } = input;
+      if (!ORIGENS_DOSE.includes(origemInformacao)) {
+        throw invalidData(
+          'origemInformacao inválida. Valores permitidos: ATENDIMENTO_UNIDADE, PEC, PLANILHA_VIEP, OUTRA_FONTE.',
+        );
+      }
+
+      // Validação condicional de datas
+      const dataPrevista    = situacao === 'PREVISTA'      ? parseDateToIso(input.dataPrevista)    : null;
+      const dataAplicada    = situacao === 'APLICADA'      ? parseDateToIso(input.dataAplicada)    : null;
+      const dataInterrupcao = situacao === 'INTERROMPIDA'  ? parseDateToIso(input.dataInterrupcao) : null;
+
+      if (situacao === 'PREVISTA' && !dataPrevista) {
+        throw invalidData('dataPrevista é obrigatória quando situacao é PREVISTA.');
+      }
+      if (situacao === 'APLICADA' && !dataAplicada) {
+        throw invalidData('dataAplicada é obrigatória quando situacao é APLICADA.');
+      }
+      if (situacao === 'INTERROMPIDA' && !dataInterrupcao) {
+        throw invalidData('dataInterrupcao é obrigatória quando situacao é INTERROMPIDA.');
+      }
+
+      // Observação (opcional, texto livre, max 500 chars)
+      const observacao = typeof input.observacao === 'string'
+        ? (input.observacao.trim().slice(0, 500) || null)
+        : null;
 
       return runTransaction(async (connection) => {
-        const transactionCasoRepository = createCasoRepository(connection);
-        const caso = await transactionCasoRepository.findByCodigo(codigo);
+        const caso = await createCasoRepository(connection).findByCodigo(codigo);
         if (!caso) throw new CasoError('Caso não encontrado.', 404);
 
         const acomp = await findOrCreateAcompanhamento(connection, caso.id);
         const doseRepo = createDoseGestanteRepository(connection);
 
-        await doseRepo.upsert({
+        const novaDose = await doseRepo.create({
           acompanhamentoId: acomp.id,
-          numeroDose,
+          situacao,
+          dataPrevista,
           dataAplicada,
-          status: 'APLICADA',
-          unidadeAplicacao,
-          responsavel,
+          dataInterrupcao,
+          origemInformacao,
+          observacao,
           registradoPor: usuarioId,
         });
 
-        const acompRepo = createAcompanhamentoRepository(connection);
-        const acompUpdate = {
-          tratamentoReiniciado: reiniciado,
-          justificativaReinicio,
-        };
-
-        const todasDoses = await doseRepo.listByAcompanhamentoId(acomp.id);
-        const totalAplicadas = todasDoses.filter((d) => d.status === 'APLICADA').length;
-        const totalRequerido = acomp.esquemaPrescritoGestante === 'DOSE_UNICA' ? 1 : 3;
-
-        if (totalAplicadas >= totalRequerido) {
-          acompUpdate.necessidadeBuscaAtiva = false;
-          acompUpdate.prazoPendencia = 'Esquema completo';
-          acompUpdate.pendenciaDescricao = 'Todas as doses foram registradas e aplicadas na unidade.';
+        // Auditoria do evento
+        if (auditoriaService) {
+          await auditoriaService.registrarEvento({
+            usuarioId,
+            entidade: 'doses_gestante',
+            entidadeId: novaDose.id,
+            acao: 'DOSE_REGISTRADA',
+            detalhes: { situacao, origemInformacao, casoId: caso.id },
+            request: null,
+          });
         }
-
-        await acompRepo.update(acomp.id, acompUpdate);
 
         return obterCasoCompleto(codigo, connection);
       });
+    },
+
+    async listarDoses(codigo) {
+      const caso = await casoRepository.findByCodigo(codigo);
+      if (!caso) return null;
+      const acomp = await acompanhamentoRepository.findByCasoId(caso.id);
+      if (!acomp) return [];
+      return doseGestanteRepository.listByAcompanhamentoId(acomp.id);
     },
 
     async registrarBuscaAtiva(codigo, input, usuarioId = null) {

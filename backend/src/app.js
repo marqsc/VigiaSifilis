@@ -9,13 +9,18 @@ function createApp({ config, authService, pool, usuarioRepository, unidadeReposi
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
-  const allowedOrigins = new Set([
-    config.corsOrigin,
+  const localOrigins = [
     'http://localhost:3000',
     'http://127.0.0.1:3000',
     'http://localhost:5173',
     'http://127.0.0.1:5173',
-  ]);
+  ];
+  // Curinga nunca é adicionado à lista — defesa em profundidade.
+  const allowedOrigins = new Set(
+    config.corsOrigin && config.corsOrigin !== '*'
+      ? [config.corsOrigin, ...localOrigins]
+      : localOrigins,
+  );
   app.use(cors({
     origin(origin, callback) {
       if (!origin || allowedOrigins.has(origin)) return callback(null, true);

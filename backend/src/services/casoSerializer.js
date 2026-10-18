@@ -134,33 +134,18 @@ function serializeCasoCompleto(caso, acompanhamento = null, doses = [], vdrls = 
   const paciente = caso.paciente || {};
   const acomp = acompanhamento || {};
 
-  // Formatação de doses (padrão 3 doses caso não haja doses no banco)
-  let dosesFormatted = [];
-  if (doses.length > 0) {
-    dosesFormatted = doses.map((d) => ({
-      id: d.id || d.numeroDose,
-      numeroDose: d.numeroDose,
-      numero: `${d.numeroDose}ª dose`,
-      prevista: formatDateToBr(d.dataPrevista),
-      aplicada: d.dataAplicada ? formatDateToBr(d.dataAplicada) : null,
-      status: d.status === 'APLICADA' ? 'Aplicada' : d.status === 'ATRASADA' ? 'Atrasada' : 'Pendente',
-      variant: d.status === 'APLICADA' ? 'success' : 'warning',
-      unidade: d.unidadeAplicacao || null,
-      responsavel: d.responsavel || null,
-    }));
-  } else {
-    dosesFormatted = [1, 2, 3].map((num) => ({
-      id: num,
-      numeroDose: num,
-      numero: `${num}ª dose`,
-      prevista: '',
-      aplicada: null,
-      status: 'Pendente',
-      variant: 'warning',
-      unidade: null,
-      responsavel: null,
-    }));
-  }
+  // Formatação de doses: histórico de eventos operacionais (append-only, começa vazio)
+  const dosesFormatted = doses.map((d) => ({
+    id:               d.id,
+    situacao:         d.situacao,
+    dataPrevista:     d.dataPrevista    ? formatDateToBr(d.dataPrevista)    : null,
+    dataAplicada:     d.dataAplicada    ? formatDateToBr(d.dataAplicada)    : null,
+    dataInterrupcao:  d.dataInterrupcao ? formatDateToBr(d.dataInterrupcao) : null,
+    origemInformacao: d.origemInformacao,
+    observacao:       d.observacao      || null,
+    registradoPor:    d.registradoPor   || null,
+    criadoEm:         d.criadoEm        || null,
+  }));
 
   // Formatação de VDRL mensal (padrão 5 exames)
   const vdrlMap = new Map();
