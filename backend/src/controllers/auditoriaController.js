@@ -14,7 +14,7 @@ function createAuditoriaController(auditoriaService) {
 
       return response.json(resultado);
     } catch (erro) {
-      console.error('[auditoriaController] erro ao listar historico', erro);
+      console.error('[auditoriaController] falha ao consultar histórico de auditoria');
       return response.status(500).json({ erro: 'Erro ao consultar histórico de auditoria.' });
     }
   }
