@@ -40,6 +40,7 @@ Em uma instalação nova, execute as migrations abaixo na ordem indicada:
 2. `backend/db/migrations/002_create_audit_log.sql`
 3. `backend/db/migrations/003_create_acompanhamento_e_vdrl.sql`
 4. `backend/db/migrations/004_create_unidades_e_vinculos.sql`
+5. `backend/db/migrations/005_alter_doses_gestante.sql`
 
 Para executar os arquivos, copie-os para o contêiner MySQL:
 
@@ -48,6 +49,7 @@ docker cp backend/db/migrations/001_create_roles_and_users.sql DB-VigiaSifilis:/
 docker cp backend/db/migrations/002_create_audit_log.sql DB-VigiaSifilis:/tmp/002_create_audit_log.sql
 docker cp backend/db/migrations/003_create_acompanhamento_e_vdrl.sql DB-VigiaSifilis:/tmp/003_create_acompanhamento_e_vdrl.sql
 docker cp backend/db/migrations/004_create_unidades_e_vinculos.sql DB-VigiaSifilis:/tmp/004_create_unidades_e_vinculos.sql
+docker cp backend/db/migrations/005_alter_doses_gestante.sql DB-VigiaSifilis:/tmp/005_alter_doses_gestante.sql
 ```
 
 Conecte-se ao banco utilizando o usuário configurado para a aplicação:
@@ -63,9 +65,12 @@ SOURCE /tmp/001_create_roles_and_users.sql;
 SOURCE /tmp/002_create_audit_log.sql;
 SOURCE /tmp/003_create_acompanhamento_e_vdrl.sql;
 SOURCE /tmp/004_create_unidades_e_vinculos.sql;
+SOURCE /tmp/005_alter_doses_gestante.sql;
 ```
 
 O MySQL solicitará a senha ao estabelecer a conexão. Execute as migrations somente em uma base que ainda não tenha recebido essas alterações; não as reaplique em um banco existente com dados.
+
+Em uma base que já executou as migrations 001 a 004, aplique somente a migration 005 uma vez antes de utilizar o acompanhamento de doses.
 
 ### Seed de unidades fictícias
 
@@ -91,7 +96,7 @@ O script `backend/scripts/seed-caso-exemplo.js` pode ser utilizado para criar um
 
 ### Tabelas esperadas
 
-Após a execução das quatro migrations, devem existir as seguintes tabelas:
+Após a execução das cinco migrations, devem existir as seguintes tabelas:
 
 - `perfis`
 - `usuarios`
