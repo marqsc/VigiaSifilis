@@ -7,6 +7,11 @@ Base inicial do sistema de acompanhamento de casos de sífilis em gestantes.
 - `frontend`: aplicação React criada com Vite.
 - `backend`: API Node.js com Express e conexão MySQL.
 
+## Contratos vigentes
+
+- [Contrato operacional de eventos de doses — SCRUM-50](docs/contratos/SCRUM-50-contrato-operacional-de-doses.md)
+- [Contrato do módulo de casos — SCRUM-43](docs/discovery/SCRUM-43-contrato_do_modulo_de_casos.md)
+
 ## Pré-requisitos
 
 - Node.js 24 LTS e npm.
