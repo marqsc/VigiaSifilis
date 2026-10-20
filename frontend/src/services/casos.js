@@ -5,6 +5,14 @@ export async function getCaso(codigo) {
   return data.caso;
 }
 
+export async function listarDoses(codigo) {
+  const data = await api(`/casos/${codigo}/doses`);
+  if (!Array.isArray(data?.doses)) {
+    throw new Error('A resposta da API de doses está em um formato inválido.');
+  }
+  return data.doses;
+}
+
 export async function registrarDose(codigo, payload) {
   const data = await api(`/casos/${codigo}/doses`, {
     method: 'POST',

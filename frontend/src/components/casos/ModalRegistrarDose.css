@@ -10,30 +10,10 @@
   gap: 6px;
 }
 
-.form-group--border {
-  padding: 14px;
-  background-color: #F9FAFB;
-  border-radius: var(--border-radius-md);
-  border: 1px solid #E5E7EB;
-}
-
-.form-row {
-  display: flex;
-  gap: 16px;
-}
-
-.form-col {
-  flex: 1;
-}
-
 .form-label {
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text-title);
-}
-
-.form-label--warning {
-  color: #B45309;
 }
 
 .form-input,
@@ -57,37 +37,6 @@
 .form-textarea:focus {
   border-color: var(--color-primary-pink);
   box-shadow: 0 0 0 3px rgba(224, 62, 123, 0.15);
-}
-
-.radio-options {
-  display: flex;
-  gap: 18px;
-  margin-top: 4px;
-}
-
-.radio-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.875rem;
-  color: var(--color-text-body);
-  cursor: pointer;
-}
-
-.radio-label input[type="radio"] {
-  accent-color: var(--color-primary-pink);
-}
-
-.reinicio-justificativa {
-  margin-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.modal-dose-alert {
-  font-size: 0.8125rem;
-  padding: 10px 14px;
 }
 
 .modal-actions {

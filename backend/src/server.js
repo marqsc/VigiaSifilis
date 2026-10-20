@@ -13,7 +13,6 @@ const pool = createDatabasePool(config.db);
 const userRepository = createUserRepository(pool);
 const authService = createAuthService({ userRepository, jwtSecret: config.jwtSecret, jwtExpiresIn: config.jwtExpiresIn });
 const app = createApp({ config, authService, pool, usuarioRepository: createUsuarioRepository(pool), unidadeRepository: createUnidadeRepository(pool) });
-
 const server = app.listen(config.port, () => {
   console.log(`VigiaSifilis API listening on port ${config.port}`);
 });
