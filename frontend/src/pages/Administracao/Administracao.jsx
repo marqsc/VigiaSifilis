@@ -2,21 +2,11 @@
 import Button from "../../components/common/Button";
 import Card from "../../components/common/Card";
 import UsuariosAdmin from "./UsuariosAdmin";
+import UnidadesAdmin from "./UnidadesAdmin";
 import AdminTabs from "./AdminTabs";
 import "./Administracao.css";
 
 const initialData = {
-  units: [
-    {
-      id: 1,
-      name: "UBS Jardim das Flores",
-      code: "UBS-014",
-      municipality: "São Paulo",
-      neighborhood: "Jardim das Flores",
-      responsible: "Dra. Marina Costa",
-      active: true,
-    },
-  ],
   teams: [
     {
       id: 1,
@@ -83,20 +73,6 @@ const initialData = {
 };
 
 const sections = {
-  units: {
-    label: "Unidades",
-    singular: "unidade",
-    title: "Unidades de saúde",
-    description: "Gerencie os serviços que acompanham e notificam casos.",
-    columns: ["Unidade", "Código", "Município", "Responsável"],
-    fields: [
-      ["name", "Nome da unidade"],
-      ["code", "Código da unidade"],
-      ["municipality", "Município"],
-      ["neighborhood", "Bairro"],
-      ["responsible", "Responsável técnico"],
-    ],
-  },
   teams: {
     label: "Equipes",
     singular: "equipe",
@@ -160,7 +136,7 @@ function App() {
   const [noticeType, setNoticeType] = useState(
     savedData.hasError ? "error" : "success",
   );
-  const dataSection = sections[section] ? section : "units";
+  const dataSection = sections[section] ? section : "teams";
   const config = sections[dataSection];
 
   useEffect(() => {
@@ -185,6 +161,7 @@ function App() {
   const activeCount = records[dataSection].filter((record) => record.active).length;
 
   if (section === "users") return <UsuariosAdmin onSectionChange={setSection} />;
+  if (section === "units") return <UnidadesAdmin onSectionChange={setSection} />;
 
   function persistRecords(nextRecords) {
     try {
@@ -225,15 +202,6 @@ function App() {
             record.id === modalRecord.id ? { ...record, ...values } : record,
           )
         : [...records[section], { ...values, id: Date.now(), active: true }],
-      ...(section === "units" && modalRecord?.id
-        ? {
-            teams: records.teams.map((team) =>
-              team.unit === modalRecord.name
-                ? { ...team, unit: values.name }
-                : team,
-            ),
-          }
-        : {}),
     };
     setRecords(nextRecords);
     const saved = persistRecords(nextRecords);
