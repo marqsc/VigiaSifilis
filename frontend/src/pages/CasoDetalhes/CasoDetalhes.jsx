@@ -89,6 +89,7 @@ export default function CasoDetalhes() {
   const [erroDoses, setErroDoses] = useState(null);
   const [erroOperacao, setErroOperacao] = useState(null);
   const [sucessoDose, setSucessoDose] = useState(null);
+  const [sucessoBusca, setSucessoBusca] = useState(null);
   const [salvando, setSalvando] = useState(false);
 
   const [activeTab, setActiveTab] = useState('tratamento');
@@ -180,6 +181,7 @@ export default function CasoDetalhes() {
       if (casoAtualizado.seguimento) {
         setSeguimentoForm(casoAtualizado.seguimento);
       }
+      setSucessoBusca('Tentativa de busca ativa registrada com sucesso.');
       setFeedbackSeguimento(true);
       setTimeout(() => {
         setFeedbackSeguimento(false);
@@ -191,10 +193,6 @@ export default function CasoDetalhes() {
         ...prev,
         seguimento: seguimentoForm,
       }));
-      setFeedbackSeguimento(true);
-      setTimeout(() => {
-        setFeedbackSeguimento(false);
-      }, 4000);
       setErroOperacao(`Aviso: salvo apenas em memória (${err.message}).`);
     } finally {
       setSalvando(false);
@@ -205,6 +203,7 @@ export default function CasoDetalhes() {
     setSalvando(true);
     setErroOperacao(null);
     setSucessoDose(null);
+    setSucessoBusca(null);
     try {
       const casoAtualizado = await registrarDose(codigoCaso, payload);
       setCaso(casoAtualizado);
@@ -227,6 +226,7 @@ export default function CasoDetalhes() {
   async function handleSalvarBuscaAtiva({ data, tipo, profissional, resultado, necessidadeContinuar }) {
     setSalvando(true);
     setErroOperacao(null);
+    setSucessoBusca(null);
     try {
       const casoAtualizado = await registrarBuscaAtiva(codigoCaso, {
         data,
@@ -259,7 +259,7 @@ export default function CasoDetalhes() {
           ],
         },
       }));
-      setErroOperacao(`Aviso: busca ativa salva em memória (${err.message}).`);
+      setErroOperacao(`Aviso: busca ativa salva apenas em memória (${err.message}).`);
     } finally {
       setSalvando(false);
     }
@@ -269,7 +269,7 @@ export default function CasoDetalhes() {
 
   if (loading) {
     return (
-      <div className="caso-state-box">
+      <div className="caso-state-box" role="status" aria-live="polite">
         <Activity size={36} color="var(--color-primary-pink)" />
         <p className="caso-state-box__text">Carregando dados do caso {codigoCaso}...</p>
       </div>
@@ -288,13 +288,20 @@ export default function CasoDetalhes() {
       </header>
 
       {erroOperacao && (
-        <AlertBox variant="warning" className="caso-global-error">
+        <AlertBox variant="warning" className="caso-global-error" role="alert">
           {erroOperacao}
         </AlertBox>
       )}
+      {sucessoBusca && (
+        <div className="dose-success-message" role="status">
+          <CheckCircle2 size={18} />
+          {sucessoBusca}
+        </div>
+      )}
       {erroCarregamento && (
-        <AlertBox variant="warning" className="caso-global-error">
-          Não foi possível carregar os dados atuais do caso. Os dados de demonstração estão sendo exibidos: {erroCarregamento}
+        <AlertBox variant="warning" className="caso-global-error" role="alert">
+          <p>Não foi possível carregar os dados atuais do caso. Os dados de demonstração estão sendo exibidos: {erroCarregamento}</p>
+          <Button variant="outline" size="sm" onClick={carregarCaso}>Tentar novamente</Button>
         </AlertBox>
       )}
 
@@ -439,7 +446,7 @@ export default function CasoDetalhes() {
                 </div>
               ) : erroDoses ? (
                 <div className="dose-list-error">
-                  <AlertBox variant="warning">
+                  <AlertBox variant="warning" role="alert">
                     Não foi possível carregar o histórico de doses: {erroDoses}
                   </AlertBox>
                   <Button variant="outline" size="sm" onClick={carregarDoses}>
@@ -710,7 +717,7 @@ export default function CasoDetalhes() {
       {activeTab === 'seguimento' && (
         <div className="tab-pane">
           {feedbackSeguimento && (
-            <AlertBox variant="success" className="seguimento-success-alert">
+            <AlertBox variant="success" className="seguimento-success-alert" role="status">
               Dados do seguimento e classificação do tratamento salvos com sucesso!
             </AlertBox>
           )}

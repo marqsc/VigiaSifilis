@@ -76,7 +76,7 @@ export default function Login() {
         <p className="login-page__services">VIEP · CAAV · Maternidade · APS</p>
       </section>
       <section className="login-page__form-area" aria-labelledby="login-title">
-        <form className="login-card" onSubmit={handleSubmit} noValidate>
+        <form className="login-card" onSubmit={handleSubmit} noValidate aria-busy={isSubmitting}>
           <h2 id="login-title">Acesse sua conta</h2>
           <p className="login-card__intro">Entre com seu usuário e senha.</p>
           {error && (
@@ -124,9 +124,14 @@ export default function Login() {
               disabled={isSubmitting}
             />
           </div>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
             {isSubmitting ? 'Entrando…' : 'Entrar'}
           </Button>
+          {isSubmitting && (
+            <p className="login-card__loading" role="status" aria-live="polite">
+              Validando seus dados…
+            </p>
+          )}
           <p className="login-card__support">
             Problemas de acesso? Procure o administrador da unidade.
           </p>

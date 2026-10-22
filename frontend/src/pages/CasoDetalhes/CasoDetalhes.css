@@ -1,6 +1,7 @@
 .caso-detalhes {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 /* Header */
@@ -911,4 +912,33 @@
 
 .caso-global-error {
   margin-bottom: 20px;
+}
+
+.caso-global-error > p {
+  margin-bottom: 10px;
+}
+
+.caso-global-error .btn {
+  align-self: flex-start;
+}
+
+@media (max-width: 480px) {
+  .caso-header__title {
+    font-size: 1.625rem;
+    overflow-wrap: anywhere;
+  }
+
+  .tratamento-card__header,
+  .seguimento-actions-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .tratamento-card__title-row {
+    flex-wrap: wrap;
+  }
+
+  .tratamento-requisitos-bar {
+    gap: 12px;
+  }
 }

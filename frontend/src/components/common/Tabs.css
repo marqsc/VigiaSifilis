@@ -3,8 +3,10 @@
   align-items: center;
   gap: 8px;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
   padding: 4px 0;
   margin-bottom: 24px;
+  scrollbar-width: thin;
 }
 
 .tab-item {
@@ -32,4 +34,9 @@
   color: #FFFFFF;
   border-color: #1E252B;
   font-weight: 600;
+}
+
+.tab-item:focus-visible {
+  position: relative;
+  z-index: 1;
 }
