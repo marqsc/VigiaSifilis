@@ -33,6 +33,7 @@ As migrations são **manuais nesta sprint**. Não existe executor automático no
    docker cp backend/db/migrations/001_create_roles_and_users.sql DB-VigiaSifilis:/tmp/001_create_roles_and_users.sql
    docker cp backend/db/migrations/002_create_audit_log.sql DB-VigiaSifilis:/tmp/002_create_audit_log.sql
    docker cp backend/db/migrations/003_create_acompanhamento_e_vdrl.sql DB-VigiaSifilis:/tmp/003_create_acompanhamento_e_vdrl.sql
+   docker cp backend/db/migrations/004_create_unidades_e_vinculos.sql DB-VigiaSifilis:/tmp/004_create_unidades_e_vinculos.sql
    ```
 
 4. **Somente em uma base nova**, crie o banco com um usuário administrador do MySQL. A senha será solicitada no terminal; nunca a registre no README, em arquivos de ambiente ou em commits. O exemplo usa `vigiasifilis`; substitua-o se `DB_NAME` tiver outro valor:
@@ -57,6 +58,7 @@ As migrations são **manuais nesta sprint**. Não existe executor automático no
    SOURCE /tmp/001_create_roles_and_users.sql;
    SOURCE /tmp/002_create_audit_log.sql;
    SOURCE /tmp/003_create_acompanhamento_e_vdrl.sql;
+   SOURCE /tmp/004_create_unidades_e_vinculos.sql;
    ```
 
    A ordem é obrigatória: `001` cria usuários e perfis; `002` referencia usuários para auditoria; `003` referencia usuários para acompanhamento. Não reaplique migrations já executadas em uma base com dados.
@@ -67,7 +69,7 @@ As migrations são **manuais nesta sprint**. Não existe executor automático no
    SHOW TABLES;
    ```
 
-   A lista deve incluir, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento` e `busca_ativa_contatos`.
+   A lista deve incluir, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento`, `busca_ativa_contatos`, `unidades_saude` e `usuario_unidades`.
 
 7. Valide que a API consegue abrir a conexão usando as variáveis de `backend/.env`:
 
@@ -80,6 +82,8 @@ As migrations são **manuais nesta sprint**. Não existe executor automático no
    O resultado esperado é `Database connection successful.`. Para validar a saúde HTTP após iniciar a API (`npm run dev`), acesse `http://localhost:3001/health`.
 
 ## Configuração local
+
+O roteiro reproduzível de instalação limpa, com comandos, resultados recentes e limitações do ambiente, está em [docs/teste-instalacao-limpa.md](docs/teste-instalacao-limpa.md).
 
 1. Copie `backend/.env.example` para `backend/.env`.
 2. Preencha `DB_PASSWORD` e `JWT_SECRET` com valores locais seguros. O segredo JWT deve ter ao menos 32 caracteres.
