@@ -5,6 +5,8 @@
 .form-card__footer { text-align: center; font-size: 0.75rem; color: var(--color-text-muted); }
 .form-card__footer a, .form-card__footer button { color: var(--color-primary-pink); font-weight: 600; font-size: inherit; }
 .form-card__error { color: #B91C1C; background: #FEF2F2; border-radius: var(--border-radius-sm); padding: 8px 10px; font-size: 0.8125rem; }
+.form-card__success { color: #166534; background: #F0FDF4; border-radius: var(--border-radius-sm); padding: 8px 10px; font-size: 0.8125rem; }
+.form-page-state { width: min(100%, 420px); display: grid; gap: 16px; padding: 28px; color: var(--color-text-body); background: var(--color-card-bg); border: 1px solid var(--color-card-border); border-radius: var(--border-radius-lg); box-shadow: var(--shadow-card); }
 .form-card__submit { width: 100%; padding: 12px; border-radius: var(--border-radius-md); font-weight: 600; font-size: 0.875rem; color: #fff; background: var(--color-primary-pink); }
 .form-card__submit:hover:not(:disabled) { background: var(--color-primary-pink-hover); }
 .form-card__submit:disabled { background: #FFB3D0; cursor: not-allowed; }

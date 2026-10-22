@@ -79,6 +79,12 @@ a.admin-tabs__item {
   margin: 0 24px 12px;
 }
 
+.admin-inline-success {
+  margin: 0 24px 12px;
+  color: #166534;
+  font-size: 0.875rem;
+}
+
 .admin-tabs__item--active {
   border-bottom-color: var(--color-primary-pink);
   font-weight: 700;
@@ -214,6 +220,12 @@ a.admin-tabs__item {
 
 .table-scroll {
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.table-scroll:focus-visible {
+  outline: 3px solid var(--color-primary-pink);
+  outline-offset: -3px;
 }
 
 .admin-table {
@@ -571,6 +583,7 @@ a.admin-tabs__item {
   .admin-tabs {
     gap: 20px;
     overflow-x: auto;
+    overscroll-behavior-inline: contain;
   }
 
   .admin-tabs__item {
@@ -656,5 +669,11 @@ a.admin-tabs__item {
 
   .edit-modal {
     padding: 22px 18px;
+  }
+
+  .admin-inline-error,
+  .admin-inline-success {
+    margin-right: 16px;
+    margin-left: 16px;
   }
 }
