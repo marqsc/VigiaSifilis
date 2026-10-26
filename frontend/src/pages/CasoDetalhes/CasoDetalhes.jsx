@@ -181,7 +181,6 @@ export default function CasoDetalhes() {
       if (casoAtualizado.seguimento) {
         setSeguimentoForm(casoAtualizado.seguimento);
       }
-      setSucessoBusca('Tentativa de busca ativa registrada com sucesso.');
       setFeedbackSeguimento(true);
       setTimeout(() => {
         setFeedbackSeguimento(false);
@@ -239,6 +238,7 @@ export default function CasoDetalhes() {
       if (casoAtualizado.seguimento) {
         setSeguimentoForm(casoAtualizado.seguimento);
       }
+      setSucessoBusca('Tentativa de busca ativa registrada com sucesso.');
     } catch (err) {
       console.error('Erro ao salvar busca ativa na API:', err);
       // Fallback local
