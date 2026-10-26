@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Building2, Lock, Mail, User } from 'lucide-react'
 import IconInput from '../../components/common/IconInput'
 import { ApiError, api } from '../../services/api'
@@ -13,13 +13,20 @@ export default function UsuarioForm() {
   const { id } = useParams()
   const editando = Boolean(id)
   const navigate = useNavigate()
+  const location = useLocation()
   const { usuario: atual } = useAuth()
   const [form, setForm] = useState(vazio)
   const [original, setOriginal] = useState(null)
   const [unidades, setUnidades] = useState([])
   const [campos, setCampos] = useState({})
   const [erro, setErro] = useState('')
-  const [carregando, setCarregando] = useState(true)
+  const [falhaCarregamento, setFalhaCarregamento] = useState(null)
+  const aviso = location.state?.aviso || ''
+  const [tentativaCarregamento, setTentativaCarregamento] = useState(0)
+  const loadKey = `${id || 'novo'}:${tentativaCarregamento}`
+  const [carregamentoConcluido, setCarregamentoConcluido] = useState('')
+  const carregando = carregamentoConcluido !== loadKey
+  const erroCarregamento = falhaCarregamento?.key === loadKey ? falhaCarregamento.message : ''
   const [salvando, setSalvando] = useState(false)
   const [senhaInteragida, setSenhaInteragida] = useState(false)
   const ehVoce = editando && Number(id) === atual?.id
@@ -35,10 +42,10 @@ export default function UsuarioForm() {
           setForm({ nome: u.usuario.nome, email: u.usuario.email, senha: '', perfil: u.usuario.perfil, unidades: u.usuario.unidades.length ? u.usuario.unidades.map((x) => String(x.id)) : [''] })
         }
       })
-      .catch((e) => { if (ativo) setErro(e.message) })
-      .finally(() => { if (ativo) setCarregando(false) })
+      .catch((e) => { if (ativo) setFalhaCarregamento({ key: loadKey, message: e.message }) })
+      .finally(() => { if (ativo) setCarregamentoConcluido(loadKey) })
     return () => { ativo = false }
-  }, [id, editando])
+  }, [id, editando, loadKey])
 
   // Unidades ativas + vínculos atuais, mesmo que a unidade tenha sido inativada depois.
   const opcoes = useMemo(() => {
@@ -97,13 +104,24 @@ export default function UsuarioForm() {
     }
   }
 
-  if (carregando) return <p style={{ padding: 32 }}>Carregando…</p>
+  if (carregando) return <p className="form-page-state" role="status" aria-live="polite">Carregando dados do usuário…</p>
+  if (erroCarregamento) {
+    return (
+      <section className="form-page-state" role="alert">
+        <p>Não foi possível carregar os dados necessários: {erroCarregamento}</p>
+        <button type="button" className="form-card__submit" onClick={() => setTentativaCarregamento((tentativa) => tentativa + 1)}>
+          Tentar novamente
+        </button>
+      </section>
+    )
+  }
 
   return (
     <div className="form-page">
       <form className="form-card" onSubmit={salvar} noValidate>
         <h1>{editando ? 'Editar usuário' : 'Novo usuário'}</h1>
         <p className="form-card__subtitle">Cadastre ou edite um usuário com acesso administrativo.</p>
+        {aviso && <p className="form-card__success" role="status">{aviso}</p>}
 
         <IconInput label="Nome" icon={User} placeholder="Digite o nome completo" value={form.nome} onChange={set('nome')} maxLength={150} error={campos.nome} autoFocus />
         <IconInput label="Email" icon={Mail} type="email" placeholder="nome@exemplo.com" value={form.email} onChange={set('email')} disabled={editando} maxLength={254} error={campos.email} />

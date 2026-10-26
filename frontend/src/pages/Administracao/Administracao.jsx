@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Button from "../../components/common/Button";
 import Card from "../../components/common/Card";
 import UsuariosAdmin from "./UsuariosAdmin";
@@ -136,7 +136,45 @@ function App() {
   const [noticeType, setNoticeType] = useState(
     savedData.hasError ? "error" : "success",
   );
-  const dataSection = sections[section] ? section : "teams";
+  const modalRef = useRef(null);
+
+  useEffect(() => {
+    if (!modalRecord) return undefined;
+    const previousFocus = document.activeElement;
+    const dialog = modalRef.current;
+    const focusable = () =>
+      dialog?.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) || [];
+    focusable()[0]?.focus();
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setModalRecord(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = [...focusable()];
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [modalRecord]);
+  const dataSection = sections[section] ? section : "units";
   const config = sections[dataSection];
 
   useEffect(() => {
@@ -202,11 +240,20 @@ function App() {
             record.id === modalRecord.id ? { ...record, ...values } : record,
           )
         : [...records[section], { ...values, id: Date.now(), active: true }],
+      ...(section === "units" && modalRecord?.id
+        ? {
+            teams: records.teams.map((team) =>
+              team.unit === modalRecord.name
+                ? { ...team, unit: values.name }
+                : team,
+            ),
+          }
+        : {}),
     };
-    setRecords(nextRecords);
     const saved = persistRecords(nextRecords);
-    setModalRecord(null);
     if (saved) {
+      setRecords(nextRecords);
+      setModalRecord(null);
       setNoticeType("success");
       setNotice(
         `${config.singular[0].toUpperCase()}${config.singular.slice(1)} ${modalRecord?.id ? "atualizado" : "adicionado"} com sucesso.`,
@@ -221,8 +268,11 @@ function App() {
         record.id === id ? { ...record, active: !record.active } : record,
       ),
     };
-    setRecords(nextRecords);
-    persistRecords(nextRecords);
+    if (persistRecords(nextRecords)) {
+      setRecords(nextRecords);
+      setNoticeType("success");
+      setNotice(`Cadastro ${nextRecords[section].find((record) => record.id === id).active ? "ativado" : "desativado"} com sucesso.`);
+    }
   }
 
   return (
@@ -278,7 +328,7 @@ function App() {
             </select>
           </div>
         </div>
-        <div className="table-scroll">
+        <div className="table-scroll" role="region" aria-label={`Lista de ${config.label.toLowerCase()}`} tabIndex={0}>
           <table className="admin-table">
             <thead>
               <tr>
@@ -394,6 +444,7 @@ function App() {
         >
           <section
             className="edit-modal"
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title"
