@@ -77,6 +77,8 @@ O MySQL solicitará a senha ao estabelecer a conexão. Execute as migrations som
 
 Em uma base que já executou as migrations 001 a 004, aplique somente a migration 005 uma vez antes de utilizar o acompanhamento de doses.
 
+Confirme que a lista inclui, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento`, `busca_ativa_contatos`, `unidades_saude` e `usuario_unidades`.
+
 ### Seed de unidades fictícias
 
 O seed oficial de unidades fictícias para desenvolvimento e demonstração é `backend/db/seeds/dev_unidades_ficticias.sql`.
@@ -143,6 +145,8 @@ Utilize exclusivamente dados fictícios no ambiente de demonstração. Nunca ver
 
 
 ## Configuração local
+
+O roteiro reproduzível de instalação limpa, com comandos, resultados recentes e limitações do ambiente, está em [docs/teste-instalacao-limpa.md](docs/teste-instalacao-limpa.md).
 
 1. Copie `backend/.env.example` para `backend/.env`.
 2. Preencha `DB_PASSWORD` e `JWT_SECRET` com valores locais seguros. O segredo JWT deve ter ao menos 32 caracteres.
