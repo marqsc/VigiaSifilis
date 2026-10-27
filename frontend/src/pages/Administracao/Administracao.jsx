@@ -1,22 +1,12 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Button from "../../components/common/Button";
 import Card from "../../components/common/Card";
 import UsuariosAdmin from "./UsuariosAdmin";
+import UnidadesAdmin from "./UnidadesAdmin";
 import AdminTabs from "./AdminTabs";
 import "./Administracao.css";
 
 const initialData = {
-  units: [
-    {
-      id: 1,
-      name: "UBS Jardim das Flores",
-      code: "UBS-014",
-      municipality: "São Paulo",
-      neighborhood: "Jardim das Flores",
-      responsible: "Dra. Marina Costa",
-      active: true,
-    },
-  ],
   teams: [
     {
       id: 1,
@@ -83,20 +73,6 @@ const initialData = {
 };
 
 const sections = {
-  units: {
-    label: "Unidades",
-    singular: "unidade",
-    title: "Unidades de saúde",
-    description: "Gerencie os serviços que acompanham e notificam casos.",
-    columns: ["Unidade", "Código", "Município", "Responsável"],
-    fields: [
-      ["name", "Nome da unidade"],
-      ["code", "Código da unidade"],
-      ["municipality", "Município"],
-      ["neighborhood", "Bairro"],
-      ["responsible", "Responsável técnico"],
-    ],
-  },
   teams: {
     label: "Equipes",
     singular: "equipe",
@@ -160,6 +136,44 @@ function App() {
   const [noticeType, setNoticeType] = useState(
     savedData.hasError ? "error" : "success",
   );
+  const modalRef = useRef(null);
+
+  useEffect(() => {
+    if (!modalRecord) return undefined;
+    const previousFocus = document.activeElement;
+    const dialog = modalRef.current;
+    const focusable = () =>
+      dialog?.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) || [];
+    focusable()[0]?.focus();
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setModalRecord(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = [...focusable()];
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [modalRecord]);
   const dataSection = sections[section] ? section : "units";
   const config = sections[dataSection];
 
@@ -185,6 +199,7 @@ function App() {
   const activeCount = records[dataSection].filter((record) => record.active).length;
 
   if (section === "users") return <UsuariosAdmin onSectionChange={setSection} />;
+  if (section === "units") return <UnidadesAdmin onSectionChange={setSection} />;
 
   function persistRecords(nextRecords) {
     try {
@@ -235,10 +250,10 @@ function App() {
           }
         : {}),
     };
-    setRecords(nextRecords);
     const saved = persistRecords(nextRecords);
-    setModalRecord(null);
     if (saved) {
+      setRecords(nextRecords);
+      setModalRecord(null);
       setNoticeType("success");
       setNotice(
         `${config.singular[0].toUpperCase()}${config.singular.slice(1)} ${modalRecord?.id ? "atualizado" : "adicionado"} com sucesso.`,
@@ -253,8 +268,11 @@ function App() {
         record.id === id ? { ...record, active: !record.active } : record,
       ),
     };
-    setRecords(nextRecords);
-    persistRecords(nextRecords);
+    if (persistRecords(nextRecords)) {
+      setRecords(nextRecords);
+      setNoticeType("success");
+      setNotice(`Cadastro ${nextRecords[section].find((record) => record.id === id).active ? "ativado" : "desativado"} com sucesso.`);
+    }
   }
 
   return (
@@ -310,7 +328,7 @@ function App() {
             </select>
           </div>
         </div>
-        <div className="table-scroll">
+        <div className="table-scroll" role="region" aria-label={`Lista de ${config.label.toLowerCase()}`} tabIndex={0}>
           <table className="admin-table">
             <thead>
               <tr>
@@ -426,6 +444,7 @@ function App() {
         >
           <section
             className="edit-modal"
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title"

@@ -2,6 +2,8 @@ const express = require('express');
 const { authorize } = require('../middlewares/authorize');
 
 const CASE_PROFILES = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA', 'PROFISSIONAL_UNIDADE'];
+// Contrato SCRUM-50 §5: PROFISSIONAL_UNIDADE não tem permissão de escrita no módulo de doses.
+const DOSE_WRITE_PROFILES = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA'];
 
 function createCasoRoutes({ casoController, authenticate }) {
   const router = express.Router();
@@ -11,10 +13,11 @@ function createCasoRoutes({ casoController, authenticate }) {
   router.get('/:codigo', casoController.consultar);
   router.patch('/:codigo', casoController.atualizar);
   router.put('/:codigo', casoController.atualizar);
-  router.post('/:codigo/doses', casoController.registrarDose);
+  router.get('/:codigo/doses', casoController.listarDoses);
+  router.post('/:codigo/doses', authorize(...DOSE_WRITE_PROFILES), casoController.registrarDose);
   router.post('/:codigo/busca-ativa', casoController.registrarBuscaAtiva);
   router.put('/:codigo/seguimento', casoController.salvarSeguimento);
   return router;
 }
 
-module.exports = { createCasoRoutes, CASE_PROFILES };
+module.exports = { createCasoRoutes, CASE_PROFILES, DOSE_WRITE_PROFILES };

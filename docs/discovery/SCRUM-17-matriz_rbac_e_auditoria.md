@@ -1,51 +1,62 @@
-# SCRUM-17 - Matriz RBAC e eventos de auditoria
+# SCRUM-17 - Matriz RBAC e Eventos de Auditoria
 
-**Projeto:** VigiaSifilis
+**Projeto:** VigiaSífilis
 
-**Data:** 25/09/2026
+**Versão:** 1.1
+
+**Data:** 18/10/2026
 
 ## Objetivo
 
-Definir regras de acesso por perfil (RBAC) e mapear os eventos de auditoria para proteger dados sensíveis. A política base é a de privilégio mínimo.
+Definir regras de acesso por perfil e unidade para proteger dados sensíveis. A política base é a de privilégio mínimo.
 
-## Matriz de permissoes
+## Matriz de permissões
 
-*Legenda: C = Criar | L = Ler | A = Atualizar | E = Excluir*
+*Legenda: C = Criar | L = Ler | A = Atualizar | E = Excluir/Desativar*
 
-| Recurso | Administrador | Vigilancia | Profissional de Unidade |
+| Recurso | Administrador | Vigilância Epidemiológica | Profissional de Unidade |
 | --- | --- | --- | --- |
-| Usuários | C L A E (Todas) | L (Própria) | Sem acesso |
-| Unidades e Equipes | C L A E (Todas) | L (Todas) | L (Própria) |
-| Caso de gestante | Sem acesso | C L A (Todas) | C L A (Própria) |
-| Dados Clínicos (Exames/Tratamento) | Sem acesso | C L A (Todas) | C L A (Própria) |
-| Relatórios e indicadores | L (Todas - Gestão) | L (Todas) | L (Própria) |
-| Exportação com dados sensíveis | Sem acesso | C (Todas) | C (Própria) |
+| Usuários | C L A E (Todas) | L (Todas) | Sem acesso |
+| Vínculo usuário unidade/equipe | C L A E (Todas) | L (Todas) | Sem acesso |
+| Unidades de saúde / equipes | C L A E (Todas) | L (Todas) | L (Própria) |
+| Cadastros de apoio | C L A E (Todas) | L A (Todas) | L (Própria) |
+| Caso de gestante (paciente + caso) | C L A (Todas) | C L A (Todas) | Sem acesso nesta versão |
+| Status/encerramento do caso | A (Todas) | A (Todas) | Sem acesso |
+| Tratamento, Doses, Exames, Parceria, Pendências, Pós-parto | C L A (Todas) | C L A (Todas) | Sem acesso |
+| Relatórios e indicadores | L (Todas - agregados) | L (Todas) | Sem acesso nesta versão |
+| Exportação de relatório com dado sensível | Sem acesso | C (Todas) | Sem acesso |
 | Log de auditoria | L (Todas) | L (Todas) | Sem acesso |
 
 ## Eventos de auditoria
 
-| Codigo do evento | Disparado quando |
+Toda tentativa de acesso fora desta matriz retorna 403 e gera o evento `ACCESS DENIED`.
+
+| Código do evento | Disparado quando |
 | --- | --- |
-| LOGIN_SUCCESS / FAILURE | Tentativa de início de sessão |
+| LOGIN_SUCCESS / LOGIN_FAILURE | Login bem-sucedido ou tentativa de login com credencial inválida |
 | LOGOUT | Encerramento de sessão |
-| USER_CREATED / UPDATED | Cadastro ou edição de utilizador |
-| ACCESS_DENIED | Requisição bloqueada (403) |
-| CASE_CREATED / UPDATED | Criação ou edição de caso |
-| TREATMENT_DOSE_REGISTERED | Registo de dose prevista ou aplicada |
-| EXAM_REGISTERED | Registo ou edição de exame |
-| POSTPARTUM_REGISTERED | Registo de desfecho da gestação |
+| USER_CREATED / USER_UPDATED | Cadastro ou edição de usuário |
+| USER_ACTIVATED / USER_DEACTIVATED | Ativação/desativação de usuário |
+| USER_UNIT_LINKED / USER_UNIT_UNLINKED | Vínculo de usuário a unidade/equipe alterado |
+| ACCESS_DENIED | Requisição bloqueada por perfil/unidade sem permissão (403) |
+| CASE_CREATED / CASE_UPDATED | Criação/edição de caso de gestação |
+| TREATMENT_DOSE_REGISTERED | Registro de dose prevista/aplicada |
+| EXAM_REGISTERED | Registro/edição de exame |
+| PARTNER_UPDATED | Atualização de situação da parceria |
+| PENDENCY_ACTIVE_SEARCH_REGISTERED | Registro de ação de busca ativa |
+| POSTPARTUM_REGISTERED | Registro de desfecho da gestação/recém-nascido |
+| REPORT_EXPORTED | Exportação de relatório com dado sensível |
 
-## Seguranca e rastreabilidade
+## Segurança e rastreabilidade
 
-- Dados clínicos de gestantes são visíveis apenas para Vigilância e Profissionais vinculados à unidade.
-- Administradores não visualizam dados clínicos por defeito.
-- A verificação de permissões é sempre feita no backend (middleware) e nunca apenas na interface (frontend).
-- Ações sobre dados sensíveis são sempre auditadas, independentemente do perfil.
-- Na versão 1.0, nenhum dado clínico é apagado; o status é alterado para manter o histórico.
+- A checagem de permissão é feita sempre no backend, nunca apenas escondendo botão na tela.
+- Toda ação sobre dado sensível é auditada, independentemente do perfil.
+- O acesso do Administrador a dados clínicos é uma exceção deliberada da versão inicial e deve ser compensada pela auditoria de toda ação.
+- Retenção do log: proposta inicial de manter o log de auditoria por, no mínimo, o tempo de vida do projeto acadêmico, sem expurgo automático na v1.0.
 
-## Criterios de aceite atendidos
+## Critérios de aceite atendidos
 
-- Administrador consegue visualizar a matriz de permissões vigente.
-- Acesso fora do escopo ou perfil é bloqueado (403) e gera `ACCESS_DENIED`.
-- Toda a ação clínica gera um evento de auditoria com utilizador, ação e timestamp.
-- Log de auditoria é consultável unicamente pelo Administrador e Vigilância.
+- Administrador consegue visualizar a matriz de permissões vigente por perfil e unidade.
+- Tentativa de acesso fora do escopo é bloqueada com 403 e gera evento `ACCESS DENIED`.
+- Toda ação sobre caso, tratamento, exame, parceria, pendência e pós-parto gera evento de auditoria com usuário, ação e timestamp.
+- Log de auditoria é consultável somente por Administrador e Vigilância.

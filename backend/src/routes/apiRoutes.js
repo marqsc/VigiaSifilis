@@ -41,7 +41,7 @@ function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unid
   router.use(
     '/casos',
     createCasoRoutes({
-      casoController: createCasoController(createCasoService({ pool })),
+      casoController: createCasoController(createCasoService({ pool, auditoriaService })),
       authenticate: createAuthenticate({ jwtSecret, authService }),
     })
   );

@@ -11,8 +11,7 @@ export default function Tabs({ tabs, activeTab, onChange }) {
             type="button"
             className={`tab-item ${isActive ? 'tab-item--active' : ''}`}
             onClick={() => onChange && onChange(tab.id)}
-            aria-selected={isActive}
-            role="tab"
+            aria-current={isActive ? 'page' : undefined}
           >
             {tab.label}
           </button>

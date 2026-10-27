@@ -121,24 +121,28 @@ function createPool() {
     }
 
     // Doses
-    if (normalizedSql.startsWith('SELECT * FROM doses_gestante WHERE acompanhamento_id = ? ORDER BY numero_dose')) {
-      return [state.doses.filter((d) => d.acompanhamento_id === params[0]).sort((a, b) => a.numero_dose - b.numero_dose)];
+    if (normalizedSql.startsWith('SELECT * FROM doses_gestante WHERE acompanhamento_id = ? ORDER BY criado_em')) {
+      return [state.doses.filter((d) => d.acompanhamento_id === params[0])];
     }
-    if (normalizedSql.startsWith('SELECT * FROM doses_gestante WHERE acompanhamento_id = ? AND numero_dose = ?')) {
-      return [[state.doses.find((d) => d.acompanhamento_id === params[0] && d.numero_dose === params[1])].filter(Boolean)];
+    if (normalizedSql.startsWith('SELECT * FROM doses_gestante WHERE id = ?')) {
+      return [[state.doses.find((d) => d.id === params[0])].filter(Boolean)];
     }
     if (normalizedSql.includes('INSERT INTO doses_gestante')) {
-      const [acompanhamentoId, numeroDose, dataPrevista, dataAplicada, st, unidade, resp, regPor] = params;
-      let existing = state.doses.find((d) => d.acompanhamento_id === acompanhamentoId && d.numero_dose === numeroDose);
-      if (!existing) {
-        existing = { id: state.nextDoseId++, acompanhamento_id: acompanhamentoId, numero_dose: numeroDose };
-        state.doses.push(existing);
-      }
-      Object.assign(existing, {
-        data_prevista: dataPrevista, data_aplicada: dataAplicada,
-        status: st, unidade_aplicacao: unidade, responsavel: resp, registrado_por: regPor,
-      });
-      return [{ insertId: existing.id }];
+      const [acompanhamentoId, situacao, dataPrevista, dataAplicada, dataInterrupcao, origemInformacao, observacao, regPor] = params;
+      const item = {
+        id: state.nextDoseId++,
+        acompanhamento_id: acompanhamentoId,
+        situacao,
+        data_prevista: dataPrevista,
+        data_aplicada: dataAplicada,
+        data_interrupcao: dataInterrupcao,
+        origem_informacao: origemInformacao,
+        observacao,
+        registrado_por: regPor,
+        criado_em: new Date().toISOString(),
+      };
+      state.doses.push(item);
+      return [{ insertId: item.id }];
     }
 
     // VDRL
@@ -270,19 +274,18 @@ test('casos support clinical dose registration, busca ativa contact and follow-u
     codigo: 'VS-0251', paciente: validPatient, semanasGestacionais: 28,
   }));
 
-  // 1. Registrar aplicação de dose
+  // 1. Registrar aplicação de dose (shape do contrato SCRUM-50)
   const doseRes = await request(app, '/api/casos/VS-0251/doses', jsonOptions('POST', {
-    doseId: 1,
-    dataAplicacao: '2026-08-12',
-    unidade: 'APS Norte · Equipe 04',
-    responsavel: 'Enfª. Carla Santos',
-    reiniciado: 'NÃO',
-  }));
+    situacao: 'APLICADA',
+    dataAplicada: '2026-08-12',
+    origemInformacao: 'ATENDIMENTO_UNIDADE',
+    observacao: 'Aplicada na APS Norte.',
+  }, 'ADMINISTRADOR'));
   assert.equal(doseRes.status, 200);
   const doseBody = await doseRes.json();
   assert.equal(doseBody.caso.codigo, 'VS-0251');
-  assert.equal(doseBody.caso.tratamento.doses[0].status, 'Aplicada');
-  assert.equal(doseBody.caso.tratamento.doses[0].aplicada, '12/08/2026');
+  assert.equal(doseBody.caso.tratamento.doses[0].situacao, 'APLICADA');
+  assert.equal(doseBody.caso.tratamento.doses[0].dataAplicada, '12/08/2026');
 
   // 2. Registrar contato de busca ativa
   const buscaRes = await request(app, '/api/casos/VS-0251/busca-ativa', jsonOptions('POST', {

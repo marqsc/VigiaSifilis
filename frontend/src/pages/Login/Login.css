@@ -112,7 +112,7 @@
 }
 
 .login-card input:focus-visible,
-.btn:focus-visible {
+.login-card .btn:focus-visible {
   outline: 3px solid rgba(224, 62, 123, 0.35);
   outline-offset: 2px;
 }
@@ -137,6 +137,13 @@
   color: #9e1d4e;
   background: #fff0f5;
   font-size: 0.875rem;
+}
+
+.login-card__loading {
+  margin-top: 10px;
+  color: #68738c;
+  font-size: 0.875rem;
+  text-align: center;
 }
 
 .login-card .btn {

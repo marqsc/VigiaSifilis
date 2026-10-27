@@ -39,7 +39,7 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <nav className="sidebar__nav">
+      <nav className="sidebar__nav" aria-label="Navegação principal">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -50,7 +50,7 @@ export default function Sidebar() {
                 `sidebar__nav-item ${isActive ? 'sidebar__nav-item--active' : ''}`
               }
             >
-              <Icon size={19} className="sidebar__nav-icon" />
+              <Icon size={19} className="sidebar__nav-icon" aria-hidden="true" />
               <span>{item.label}</span>
             </NavLink>
           );

@@ -10,6 +10,7 @@ const EVENTOS = {
   USER_UNIT_LINKED: 'USER_UNIT_LINKED',
   USER_UNIT_UNLINKED: 'USER_UNIT_UNLINKED',
   ACCESS_DENIED: 'ACCESS_DENIED',
+  DOSE_REGISTRADA: 'DOSE_REGISTRADA',
 };
 
 function createAuditoriaService({ auditoriaRepository }) {
