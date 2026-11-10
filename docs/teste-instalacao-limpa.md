@@ -47,7 +47,7 @@ Confira `http://localhost:3001/health` e o endereço Vite mostrado no terminal. 
 
 ## Banco novo, migrations e dados fictícios
 
-Use uma base vazia dedicada ao teste. Não reaplique as migrations em uma base com dados. O teste registrado criou `vigiasifilis_instalacao_limpa`; para repetir a instalação do zero, escolha outro nome de schema vazio e substitua `vigiasifilis_instalacao_limpa` em todos os comandos/SQL desta seção. Com o contêiner local `DB-VigiaSifilis` iniciado e credenciais locais configuradas, copie e aplique as cinco migrations na ordem abaixo. O login com `-p` solicita a senha sem colocá-la no comando:
+Use uma base vazia dedicada ao teste. Não reaplique as migrations em uma base com dados. O teste registrado criou `vigiasifilis_instalacao_limpa`; para repetir a instalação do zero, escolha outro nome de schema vazio e substitua `vigiasifilis_instalacao_limpa` em todos os comandos/SQL desta seção. Com o contêiner local `DB-VigiaSifilis` iniciado e credenciais locais configuradas, copie e aplique as seis migrations na ordem abaixo. O login com `-p` solicita a senha sem colocá-la no comando:
 
 ```powershell
 docker start DB-VigiaSifilis
@@ -56,6 +56,7 @@ docker cp backend/db/migrations/002_create_audit_log.sql DB-VigiaSifilis:/tmp/00
 docker cp backend/db/migrations/003_create_acompanhamento_e_vdrl.sql DB-VigiaSifilis:/tmp/003_create_acompanhamento_e_vdrl.sql
 docker cp backend/db/migrations/004_create_unidades_e_vinculos.sql DB-VigiaSifilis:/tmp/004_create_unidades_e_vinculos.sql
 docker cp backend/db/migrations/005_alter_doses_gestante.sql DB-VigiaSifilis:/tmp/005_alter_doses_gestante.sql
+docker cp backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql DB-VigiaSifilis:/tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql
 docker exec -it DB-VigiaSifilis mysql -u <usuario-administrador> -p
 ```
 
@@ -80,10 +81,11 @@ SOURCE /tmp/002_create_audit_log.sql;
 SOURCE /tmp/003_create_acompanhamento_e_vdrl.sql;
 SOURCE /tmp/004_create_unidades_e_vinculos.sql;
 SOURCE /tmp/005_alter_doses_gestante.sql;
+SOURCE /tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql;
 SHOW TABLES;
 ```
 
-Confirme que a listagem inclui as tabelas de auditoria, casos, acompanhamento e unidades. Depois, na pasta `backend`, execute:
+Confirme que a listagem inclui as tabelas de auditoria, casos, acompanhamento e unidades. A migration 006 permite que campos clínicos ainda não informados permaneçam como `NULL`; ela não altera nem preenche dados clínicos existentes. Depois, na pasta `backend`, execute:
 
 ```powershell
 npm run db:check
@@ -95,5 +97,6 @@ O seed cria o caso demonstrativo `VS-0251` com dados fictícios embutidos no scr
 ## Ajustes identificados
 
 - O roteiro histórico registrou as migrations `001`–`004`; a migration `005` foi incluída posteriormente e agora faz parte das instruções para novas instalações.
+- A migration `006` deve ser incluída em novas instalações. Em bases que já aplicaram as migrations `001`–`005`, aplique somente a `006` uma única vez.
 - O primeiro acesso ao Docker nesta sessão foi negado pelo sandbox; a verificação foi repetida com acesso autorizado ao Docker Engine. O teste completo terminou com sucesso no schema dedicado.
 - O `npm ci` do backend alertou que `bcrypt` tem um script de instalação opcional não aprovado pela política de scripts do npm neste ambiente. Os 37 testes passaram mesmo assim. Se a criação de administrador falhar por falta do binding nativo em outra instalação, revise/aprove o script conforme a política local do npm e repita a instalação; não habilite scripts indiscriminadamente.
