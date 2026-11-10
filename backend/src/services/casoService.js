@@ -154,33 +154,7 @@ function createCasoService({ pool, auditoriaService = null }) {
     const acompRepo = createAcompanhamentoRepository(connectionOrPool);
     let acomp = await acompRepo.findByCasoId(casoId);
     if (!acomp) {
-      acomp = await acompRepo.create({
-        casoId,
-        realizouPreNatal: true,
-        unidadeEquipePreNatal: 'APS Norte · Equipe 04',
-        idadeGestacionalDiagnostico: '2_TRIMESTRE',
-        resultadoTesteTreponemico: 'REAGENTE',
-        tipoTesteTreponemico: 'Teste Rápido (Imunocromatografia)',
-        dataTesteTreponemico: '2026-08-08',
-        resultadoTesteNaoTreponemico: 'REAGENTE',
-        titulacaoTesteNaoTreponemico: '1:32',
-        dataTesteNaoTreponemico: '2026-08-10',
-        classificacaoClinica: 'LATENTE_RECENTE',
-        esquemaPrescritoGestante: '03_DOSES',
-        medicamento: 'Penicilina benzatina · 7,2 milhões UI',
-        justificativaLesaoDoseUnica: false,
-        tratamentoReiniciado: false,
-        justificativaReinicio: null,
-        parceiroConvocado: true,
-        parceiroTratado: false,
-        parceiroTratadoConcomitante: false,
-        esquemaTratamentoParceiro: null,
-        motivoNaoTratarParceiro: 'Parceiro convocado, porém não compareceu à unidade de saúde após tentativas de contato.',
-        necessidadeBuscaAtiva: true,
-        pendenciaDescricao: 'Confirmar aplicação na APS Norte.',
-        prazoPendencia: '3ª dose até 26/08',
-        classificacaoTratamento: 'ADEQUADO',
-      });
+      acomp = await acompRepo.create({ casoId });
     }
     return acomp;
   }

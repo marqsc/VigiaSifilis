@@ -20,6 +20,7 @@ function createPool() {
     doses: [],
     vdrls: [],
     contatos: [],
+    auditoria: [],
     nextPatientId: 1,
     nextCaseId: 1,
     nextAcompId: 1,
@@ -186,7 +187,11 @@ function createPool() {
       return [{ insertId: item.id }];
     }
 
-    if (normalizedSql.startsWith('INSERT INTO auditoria')) return [{ insertId: 1 }];
+    if (normalizedSql.startsWith('INSERT INTO auditoria')) {
+      const [usuarioId, entidade, entidadeId, acao, detalhes, ipOrigem] = params;
+      state.auditoria.push({ usuario_id: usuarioId, entidade, entidade_id: entidadeId, acao, detalhes, ip_origem: ipOrigem });
+      return [{ insertId: state.auditoria.length }];
+    }
     throw new Error(`SQL não suportado no teste: ${normalizedSql}`);
   }
 
@@ -312,6 +317,89 @@ test('casos support clinical dose registration, busca ativa contact and follow-u
   assert.equal(segBody.caso.seguimento.classificacaoTratamento, 'ADEQUADO');
   assert.equal(segBody.caso.seguimento.vdrlMensal[0].status, 'Realizado');
   assert.equal(segBody.caso.seguimento.vdrlMensal[0].titulacao, '1:16');
+});
+
+test('dose cria acompanhamento vazio, persiste o evento e registra auditoria', async () => {
+  const { app, pool } = createTestApp();
+  await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-EMPTY-DOSE', paciente: validPatient,
+  }));
+
+  const response = await request(app, '/api/casos/VS-EMPTY-DOSE/doses', jsonOptions('POST', {
+    situacao: 'APLICADA',
+    dataAplicada: '2026-11-10',
+    origemInformacao: 'ATENDIMENTO_UNIDADE',
+  }, 'ADMINISTRADOR'));
+
+  assert.equal(response.status, 200);
+  assert.equal(pool.state.acompanhamentos.length, 1);
+  assert.deepEqual(Object.keys(pool.state.acompanhamentos[0]).sort(), ['caso_id', 'id']);
+  assert.equal(pool.state.doses.length, 1);
+  assert.equal(pool.state.doses[0].acompanhamento_id, pool.state.acompanhamentos[0].id);
+  assert.deepEqual(pool.state.auditoria.map((evento) => evento.acao), ['DOSE_REGISTRADA']);
+});
+
+test('busca ativa cria acompanhamento vazio e persiste apenas o contato e seu estado informado', async () => {
+  const { app, pool } = createTestApp();
+  await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-EMPTY-BUSCA', paciente: validPatient,
+  }));
+
+  const response = await request(app, '/api/casos/VS-EMPTY-BUSCA/busca-ativa', jsonOptions('POST', {
+    data: '2026-11-10',
+    tipo: 'Ligação telefônica',
+    profissional: 'Profissional fictício',
+    resultado: 'Contato fictício registrado.',
+    necessidadeContinuar: 'SIM',
+  }));
+
+  assert.equal(response.status, 200);
+  assert.equal(pool.state.acompanhamentos.length, 1);
+  assert.deepEqual(Object.keys(pool.state.acompanhamentos[0]).sort(), ['caso_id', 'id', 'necessidade_busca_ativa']);
+  assert.equal(pool.state.acompanhamentos[0].necessidade_busca_ativa, true);
+  assert.equal(pool.state.contatos.length, 1);
+  assert.equal(pool.state.contatos[0].resultado, 'Contato fictício registrado.');
+});
+
+test('seguimento cria acompanhamento vazio e atualiza somente os campos enviados', async () => {
+  const { app, pool } = createTestApp();
+  await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-EMPTY-SEGUIMENTO', paciente: validPatient,
+  }));
+
+  const response = await request(app, '/api/casos/VS-EMPTY-SEGUIMENTO/seguimento', jsonOptions('PUT', {
+    classificacaoTratamento: 'ADEQUADO',
+    vdrlMensal: [{ numero: 1, data: '2026-11-10', titulacao: '1:8' }],
+  }));
+
+  assert.equal(response.status, 200);
+  assert.equal(pool.state.acompanhamentos.length, 1);
+  assert.deepEqual(Object.keys(pool.state.acompanhamentos[0]).sort(), ['caso_id', 'classificacao_tratamento', 'id']);
+  assert.equal(pool.state.acompanhamentos[0].classificacao_tratamento, 'ADEQUADO');
+  assert.deepEqual(pool.state.vdrls.map(({ acompanhamento_id, data_exame, titulacao }) => ({ acompanhamento_id, data_exame, titulacao })), [{
+    acompanhamento_id: pool.state.acompanhamentos[0].id,
+    data_exame: '2026-11-10',
+    titulacao: '1:8',
+  }]);
+});
+
+test('operação reutiliza acompanhamento já existente sem sobrescrever seus dados', async () => {
+  const { app, pool } = createTestApp();
+  await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-ACOMP-EXISTENTE', paciente: validPatient,
+  }));
+  pool.state.acompanhamentos.push({ id: 99, caso_id: 1, medicamento: 'Dado prévio' });
+
+  const response = await request(app, '/api/casos/VS-ACOMP-EXISTENTE/doses', jsonOptions('POST', {
+    situacao: 'PREVISTA',
+    dataPrevista: '2026-11-10',
+    origemInformacao: 'PEC',
+  }, 'VIGILANCIA_EPIDEMIOLOGICA'));
+
+  assert.equal(response.status, 200);
+  assert.equal(pool.state.acompanhamentos.length, 1);
+  assert.equal(pool.state.acompanhamentos[0].medicamento, 'Dado prévio');
+  assert.equal(pool.state.doses[0].acompanhamento_id, 99);
 });
 
 test('case input validation rejects malformed patient and pregnancy data', async () => {
