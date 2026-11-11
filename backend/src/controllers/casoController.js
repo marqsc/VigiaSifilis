@@ -6,13 +6,37 @@ function parsePagination(query) {
   return { limite, offset };
 }
 
+function parseListQuery(query) {
+  const allowed = new Set(['codigo', 'nome', 'limite', 'offset']);
+  if (Object.keys(query).some((key) => !allowed.has(key))) return null;
+
+  const pagination = parsePagination(query);
+  if (!pagination) return null;
+
+  let codigo;
+  if (query.codigo !== undefined) {
+    if (typeof query.codigo !== 'string') return null;
+    codigo = query.codigo.trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9-]{0,19}$/.test(codigo)) return null;
+  }
+
+  let nome;
+  if (query.nome !== undefined) {
+    if (typeof query.nome !== 'string') return null;
+    nome = query.nome.trim();
+    if (!nome || nome.length > 150) return null;
+  }
+
+  return { ...pagination, codigo, nome };
+}
+
 function createCasoController(casoService) {
   return {
     async listar(request, response, next) {
-      const pagination = parsePagination(request.query);
-      if (!pagination) return response.status(400).json({ erro: 'Parâmetros de paginação inválidos.' });
+      const query = parseListQuery(request.query);
+      if (!query) return response.status(400).json({ erro: 'Parâmetros de consulta inválidos.' });
       try {
-        return response.status(200).json({ casos: await casoService.listar(pagination) });
+        return response.status(200).json({ casos: await casoService.listar(query) });
       } catch (error) {
         return next(error);
       }
