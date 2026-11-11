@@ -15,7 +15,7 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const navItems = [
     { to: '/pendencias', label: 'Pendências', icon: LayoutGrid },
-    { to: '/casos/VS-0251', label: 'Casos', icon: Users, matchPrefix: '/casos' },
+    { to: '/casos', label: 'Casos', icon: Users },
     { to: '/novo-caso', label: 'Novo caso', icon: PlusCircle },
     ...(usuario?.perfil === 'ADMINISTRADOR'
       ? [{ to: '/administracao', label: 'Administração', icon: UserCog }]

@@ -996,6 +996,12 @@
   color: var(--color-text-body);
 }
 
+.caso-state-box a {
+  color: var(--color-primary-pink);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .caso-global-error {
   margin-bottom: 20px;
 }

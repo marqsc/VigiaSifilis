@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import AppLayout from "../components/layout/AppLayout";
+import CasosLista from "../pages/CasosLista/CasosLista";
 import CasoDetalhes from "../pages/CasoDetalhes/CasoDetalhes";
 import Administracao from "../pages/Administracao/Administracao";
 import UsuarioForm from "../pages/Administracao/UsuarioForm";
@@ -12,14 +13,18 @@ export default function AppRoutes() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
-        {/* Redirecionamento da raiz para a tela do caso em desenvolvimento */}
-        <Route path="/" element={<Navigate to="/casos/VS-0251" replace />} />
+        <Route path="/" element={<Navigate to="/casos" replace />} />
         <Route
           path="/casos"
-          element={<Navigate to="/casos/VS-0251" replace />}
+          element={
+            <RequireAuth>
+              <AppLayout>
+                <CasosLista />
+              </AppLayout>
+            </RequireAuth>
+          }
         />
 
-        {/* Rota direta com endpoint para acessar o caso */}
         <Route
           path="/casos/:id"
           element={
@@ -37,7 +42,7 @@ export default function AppRoutes() {
           element={
             <RequireAuth>
               <AppLayout>
-                <Navigate to="/casos/VS-0251" replace />
+                <Navigate to="/casos" replace />
               </AppLayout>
             </RequireAuth>
           }
@@ -47,7 +52,7 @@ export default function AppRoutes() {
           element={
             <RequireAuth>
               <AppLayout>
-                <Navigate to="/casos/VS-0251" replace />
+                <Navigate to="/casos" replace />
               </AppLayout>
             </RequireAuth>
           }
@@ -85,7 +90,7 @@ export default function AppRoutes() {
         />
 
         {/* Fallback */}
-        <Route path="*" element={<Navigate to="/casos/VS-0251" replace />} />
+        <Route path="*" element={<Navigate to="/casos" replace />} />
       </Routes>
     </BrowserRouter>
   );
