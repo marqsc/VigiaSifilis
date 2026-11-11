@@ -13,10 +13,7 @@ const initialData = {
     { id: 3, name: 'Equipe Bem-Te-Vi', code: 'EQ-12', unit: 'UBS Vila Nova', coordinator: 'Enf. Joana Reis', members: '5 profissionais', active: true },
   ],
   catalogs: [
-    { id: 1, name: 'Sífilis primária', code: 'EST-01', category: 'Estágio clínico', description: 'Lesão ulcerada no local de inoculação', active: true },
-    { id: 2, name: 'Sífilis secundária', code: 'EST-02', category: 'Estágio clínico', description: 'Manifestações sistêmicas e cutâneas', active: true },
-    { id: 3, name: 'Penicilina benzatina 2,4 milhões UI', code: 'TRT-01', category: 'Esquema terapêutico', description: 'Dose única, via intramuscular', active: true },
-    { id: 4, name: 'Transferência para outro município', code: 'ENC-04', category: 'Motivo de encerramento', description: 'Continuidade do acompanhamento em outro serviço', active: true },
+    { id: 1, name: 'Transferência para outro município', code: 'ENC-04', category: 'Motivo administrativo de encerramento', description: 'Continuidade do acompanhamento em outro serviço', active: true },
   ],
 }
 
@@ -27,20 +24,38 @@ const sections = {
 }
 
 const storageKey = 'vigia-admin-records'
+const clinicalCatalogPattern = /penicilina|s[ií]filis|est[aá]gio cl[ií]nico|esquema terap[êe]utico|medicamento|dose|via\b|oral|intramuscular|endovenosa|intravenosa|subcut[aâ]nea|intervalo|protocolo|tratamento/i
+
+function isClinicalCatalog(record) {
+  return clinicalCatalogPattern.test(`${record.name || ''} ${record.category || ''} ${record.description || ''}`)
+}
+
+function removeClinicalCatalogs(records) {
+  const catalogs = records.catalogs.filter((record) => !isClinicalCatalog(record))
+
+  return {
+    records: { ...records, catalogs },
+    removedClinicalCatalogs: catalogs.length !== records.catalogs.length,
+  }
+}
 
 function getSavedRecords() {
   try {
     const saved = window.localStorage.getItem(storageKey)
-    if (!saved) return { records: initialData, hasError: false }
+    if (!saved) return { records: initialData, hasError: false, removedClinicalCatalogs: false }
 
     const parsed = JSON.parse(saved)
     if (Object.keys(sections).every((key) => Array.isArray(parsed[key]))) {
-      return { records: parsed, hasError: false }
+      const sanitized = removeClinicalCatalogs(parsed)
+      if (sanitized.removedClinicalCatalogs) {
+        window.localStorage.setItem(storageKey, JSON.stringify(sanitized.records))
+      }
+      return { ...sanitized, hasError: false }
     }
     throw new Error('Formato de dados administrativos inválido.')
   } catch (error) {
     console.error('Não foi possível carregar os cadastros salvos.', error)
-    return { records: initialData, hasError: true }
+    return { records: initialData, hasError: true, removedClinicalCatalogs: false }
   }
 }
 
@@ -51,7 +66,7 @@ function App() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [modalRecord, setModalRecord] = useState(null)
-  const [notice, setNotice] = useState(savedData.hasError ? 'Não foi possível carregar os cadastros salvos; os dados de demonstração estão sendo exibidos.' : '')
+  const [notice, setNotice] = useState(savedData.hasError ? 'Não foi possível carregar os cadastros salvos; os dados de demonstração estão sendo exibidos.' : savedData.removedClinicalCatalogs ? 'Cadastros clínicos não estão disponíveis nesta versão.' : '')
   const [noticeType, setNoticeType] = useState(savedData.hasError ? 'error' : 'success')
   const config = sections[section]
 
@@ -83,6 +98,11 @@ function App() {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const values = Object.fromEntries([...formData.entries()].map(([key, value]) => [key, value.trim()]))
+    if (section === 'catalogs' && isClinicalCatalog(values)) {
+      setNoticeType('error')
+      setNotice('Cadastros clínicos não estão disponíveis nesta versão.')
+      return
+    }
     const duplicateCode = records[section].some((record) =>
       record.id !== modalRecord?.id && record.code.trim().toLowerCase() === values.code.toLowerCase(),
     )
@@ -157,7 +177,7 @@ function App() {
           <div className="page-note"><span className="note-mark">i</span><p>Cadastros inativos deixam de aparecer em novos registros, mas permanecem disponíveis no histórico dos casos.</p></div>
 
       {notice && <div className={`toast ${noticeType === 'error' ? 'toast-error' : ''}`} role={noticeType === 'error' ? 'alert' : 'status'}>{notice}</div>}
-      {modalRecord && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalRecord(null) }}><section className="edit-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><div className="eyebrow">{modalRecord.id ? 'ATUALIZAÇÃO' : 'NOVO REGISTRO'}</div><h2 id="modal-title">{modalRecord.id ? 'Editar' : 'Adicionar'} {config.singular}</h2></div><button className="close-button" onClick={() => setModalRecord(null)} aria-label="Fechar">×</button></div><form onSubmit={saveRecord}><div className="form-grid">{config.fields.map(([field, label]) => <label className={field === 'description' || field === 'unit' ? 'wide-field' : ''} key={field}>{label}{field === 'unit' && section === 'teams' ? <select name={field} defaultValue={modalRecord[field] || ''} required><option value="" disabled>Selecione uma unidade</option>{records.units.filter((unit) => unit.active).map((unit) => <option key={unit.id} value={unit.name}>{unit.name}</option>)}{modalRecord.unit && !records.units.some((unit) => unit.active && unit.name === modalRecord.unit) && <option value={modalRecord.unit}>{modalRecord.unit} (inativa)</option>}</select> : field === 'category' && section === 'catalogs' ? <select name={field} defaultValue={modalRecord[field] || ''} required><option value="" disabled>Selecione uma categoria</option>{['Estágio clínico', 'Esquema terapêutico', 'Motivo de encerramento'].map((category) => <option key={category}>{category}</option>)}</select> : <input name={field} defaultValue={modalRecord[field] || ''} placeholder={`Informe ${label.toLowerCase()}`} required />}</label>)}</div><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setModalRecord(null)}>Cancelar</button><button type="submit" className="primary-button">Salvar cadastro</button></div></form></section></div>}
+      {modalRecord && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalRecord(null) }}><section className="edit-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><div className="eyebrow">{modalRecord.id ? 'ATUALIZAÇÃO' : 'NOVO REGISTRO'}</div><h2 id="modal-title">{modalRecord.id ? 'Editar' : 'Adicionar'} {config.singular}</h2></div><button className="close-button" onClick={() => setModalRecord(null)} aria-label="Fechar">×</button></div><form onSubmit={saveRecord}><div className="form-grid">{config.fields.map(([field, label]) => <label className={field === 'description' || field === 'unit' ? 'wide-field' : ''} key={field}>{label}{field === 'unit' && section === 'teams' ? <select name={field} defaultValue={modalRecord[field] || ''} required><option value="" disabled>Selecione uma unidade</option>{records.units.filter((unit) => unit.active).map((unit) => <option key={unit.id} value={unit.name}>{unit.name}</option>)}{modalRecord.unit && !records.units.some((unit) => unit.active && unit.name === modalRecord.unit) && <option value={modalRecord.unit}>{modalRecord.unit} (inativa)</option>}</select> : field === 'category' && section === 'catalogs' ? <select name={field} defaultValue={modalRecord[field] || ''} required><option value="" disabled>Selecione uma categoria</option>{['Categoria operacional', 'Motivo administrativo de encerramento'].map((category) => <option key={category}>{category}</option>)}</select> : <input name={field} defaultValue={modalRecord[field] || ''} placeholder={`Informe ${label.toLowerCase()}`} required />}</label>)}</div><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setModalRecord(null)}>Cancelar</button><button type="submit" className="primary-button">Salvar cadastro</button></div></form></section></div>}
     </div>
   )
 }

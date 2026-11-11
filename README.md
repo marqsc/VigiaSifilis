@@ -46,6 +46,7 @@ Em uma instalação nova, execute as migrations abaixo na ordem indicada:
 3. `backend/db/migrations/003_create_acompanhamento_e_vdrl.sql`
 4. `backend/db/migrations/004_create_unidades_e_vinculos.sql`
 5. `backend/db/migrations/005_alter_doses_gestante.sql`
+6. `backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql`
 
 Para executar os arquivos, copie-os para o contêiner MySQL:
 
@@ -55,6 +56,7 @@ docker cp backend/db/migrations/002_create_audit_log.sql DB-VigiaSifilis:/tmp/00
 docker cp backend/db/migrations/003_create_acompanhamento_e_vdrl.sql DB-VigiaSifilis:/tmp/003_create_acompanhamento_e_vdrl.sql
 docker cp backend/db/migrations/004_create_unidades_e_vinculos.sql DB-VigiaSifilis:/tmp/004_create_unidades_e_vinculos.sql
 docker cp backend/db/migrations/005_alter_doses_gestante.sql DB-VigiaSifilis:/tmp/005_alter_doses_gestante.sql
+docker cp backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql DB-VigiaSifilis:/tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql
 ```
 
 Conecte-se ao banco utilizando o usuário configurado para a aplicação:
@@ -71,11 +73,14 @@ SOURCE /tmp/002_create_audit_log.sql;
 SOURCE /tmp/003_create_acompanhamento_e_vdrl.sql;
 SOURCE /tmp/004_create_unidades_e_vinculos.sql;
 SOURCE /tmp/005_alter_doses_gestante.sql;
+SOURCE /tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql;
 ```
 
 O MySQL solicitará a senha ao estabelecer a conexão. Execute as migrations somente em uma base que ainda não tenha recebido essas alterações; não as reaplique em um banco existente com dados.
 
-Em uma base que já executou as migrations 001 a 004, aplique somente a migration 005 uma vez antes de utilizar o acompanhamento de doses.
+Em uma base que já executou as migrations 001 a 005, aplique somente a migration 006 uma única vez.
+
+A migration 006 permite que campos clínicos ainda não informados permaneçam como `NULL`. Ela não altera nem preenche dados clínicos existentes.
 
 Confirme que a lista inclui, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento`, `busca_ativa_contatos`, `unidades_saude` e `usuario_unidades`.
 
@@ -103,7 +108,7 @@ O script `backend/scripts/seed-caso-exemplo.js` pode ser utilizado para criar um
 
 ### Tabelas esperadas
 
-Após a execução das cinco migrations, devem existir as seguintes tabelas:
+Após a execução das seis migrations, devem existir as seguintes tabelas:
 
 - `perfis`
 - `usuarios`

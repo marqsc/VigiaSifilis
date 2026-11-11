@@ -19,8 +19,9 @@ Em uma instalação nova, aplique manualmente e uma única vez, nesta ordem:
 3. `003_create_acompanhamento_e_vdrl.sql`
 4. `004_create_unidades_e_vinculos.sql`
 5. `005_alter_doses_gestante.sql`
+6. `006_permitir_campos_desconhecidos_em_acompanhamentos.sql`
 
-Siga o procedimento de cópia e `SOURCE` do `README.md`. A migration `005` é obrigatória para os eventos de dose (`situacao`, datas específicas por evento e `origem_informacao`). Confirme a conexão em `backend/` com `npm run db:check`.
+Instalações novas devem aplicar as migrations `001` a `006`. Bases já preparadas até a migration `005` devem aplicar somente a migration `006` uma única vez. Siga o procedimento de cópia e `SOURCE` do `README.md`. A migration `005` é obrigatória para os eventos de dose (`situacao`, datas específicas por evento e `origem_informacao`). A migration `006` impede que informações clínicas negativas sejam criadas por padrão quando ainda não foram informadas. Confirme a conexão em `backend/` com `npm run db:check`.
 
 ## 3. Aplicar a massa técnica
 

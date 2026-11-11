@@ -40,7 +40,7 @@ CREATE TABLE acompanhamentos (
   caso_id  BIGINT UNSIGNED NOT NULL,
 
   -- Pré-natal
-  realizou_pre_natal              BOOLEAN NOT NULL DEFAULT FALSE,
+  realizou_pre_natal              BOOLEAN NULL DEFAULT NULL,
   unidade_equipe_pre_natal        VARCHAR(150) NULL,
   idade_gestacional_diagnostico   ENUM('1_TRIMESTRE','2_TRIMESTRE','3_TRIMESTRE','NO_PARTO') NULL,
 
@@ -61,18 +61,18 @@ CREATE TABLE acompanhamentos (
   esquema_prescrito_gestante      ENUM('DOSE_UNICA','03_DOSES') NULL,
   medicamento                     VARCHAR(150) NULL,
   justificativa_lesao_dose_unica  BOOLEAN NULL,
-  tratamento_reiniciado           BOOLEAN NOT NULL DEFAULT FALSE,
+  tratamento_reiniciado           BOOLEAN NULL DEFAULT NULL,
   justificativa_reinicio          TEXT NULL,
 
   -- Parceiro sexual
-  parceiro_convocado              BOOLEAN NOT NULL DEFAULT FALSE,
-  parceiro_tratado                BOOLEAN NOT NULL DEFAULT FALSE,
-  parceiro_tratado_concomitante   BOOLEAN NOT NULL DEFAULT FALSE,
+  parceiro_convocado              BOOLEAN NULL DEFAULT NULL,
+  parceiro_tratado                BOOLEAN NULL DEFAULT NULL,
+  parceiro_tratado_concomitante   BOOLEAN NULL DEFAULT NULL,
   esquema_tratamento_parceiro     ENUM('DOSE_UNICA','03_DOSES') NULL,
   motivo_nao_tratar_parceiro      TEXT NULL,
 
   -- Busca ativa
-  necessidade_busca_ativa         BOOLEAN NOT NULL DEFAULT FALSE,
+  necessidade_busca_ativa         BOOLEAN NULL DEFAULT NULL,
   pendencia_descricao             VARCHAR(255) NULL,
   prazo_pendencia                 VARCHAR(100) NULL,
 
