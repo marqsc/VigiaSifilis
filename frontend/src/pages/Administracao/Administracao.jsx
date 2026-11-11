@@ -39,33 +39,9 @@ const initialData = {
   catalogs: [
     {
       id: 1,
-      name: "Sífilis primária",
-      code: "EST-01",
-      category: "Estágio clínico",
-      description: "Lesão ulcerada no local de inoculação",
-      active: true,
-    },
-    {
-      id: 2,
-      name: "Sífilis secundária",
-      code: "EST-02",
-      category: "Estágio clínico",
-      description: "Manifestações sistêmicas e cutâneas",
-      active: true,
-    },
-    {
-      id: 3,
-      name: "Penicilina benzatina 2,4 milhões UI",
-      code: "TRT-01",
-      category: "Esquema terapêutico",
-      description: "Dose única, via intramuscular",
-      active: true,
-    },
-    {
-      id: 4,
       name: "Transferência para outro município",
       code: "ENC-04",
-      category: "Motivo de encerramento",
+      category: "Motivo administrativo de encerramento",
       description: "Continuidade do acompanhamento em outro serviço",
       active: true,
     },
@@ -104,20 +80,43 @@ const sections = {
 };
 
 const storageKey = "vigia-admin-records";
+const clinicalCatalogPattern =
+  /penicilina|s[ií]filis|est[aá]gio cl[ií]nico|esquema terap[êe]utico|medicamento|dose|via\b|oral|intramuscular|endovenosa|intravenosa|subcut[aâ]nea|intervalo|protocolo|tratamento/i;
+
+function isClinicalCatalog(record) {
+  return clinicalCatalogPattern.test(
+    `${record.name ?? ""} ${record.category ?? ""} ${record.description ?? ""}`,
+  );
+}
+
+function removeClinicalCatalogs(records) {
+  const catalogs = records.catalogs.filter(
+    (record) => !isClinicalCatalog(record),
+  );
+
+  return {
+    records: { ...records, catalogs },
+    removedClinicalCatalogs: catalogs.length !== records.catalogs.length,
+  };
+}
 
 function getSavedRecords() {
   try {
     const saved = window.localStorage.getItem(storageKey);
-    if (!saved) return { records: initialData, hasError: false };
+    if (!saved) return { records: initialData, hasError: false, removedClinicalCatalogs: false };
 
     const parsed = JSON.parse(saved);
     if (Object.keys(sections).every((key) => Array.isArray(parsed[key]))) {
-      return { records: parsed, hasError: false };
+      const sanitized = removeClinicalCatalogs(parsed);
+      if (sanitized.removedClinicalCatalogs) {
+        window.localStorage.setItem(storageKey, JSON.stringify(sanitized.records));
+      }
+      return { ...sanitized, hasError: false };
     }
     throw new Error("Formato de dados administrativos inválido.");
   } catch (error) {
     console.error("Não foi possível carregar os cadastros salvos.", error);
-    return { records: initialData, hasError: true };
+    return { records: initialData, hasError: true, removedClinicalCatalogs: false };
   }
 }
 
@@ -131,7 +130,9 @@ function App() {
   const [notice, setNotice] = useState(
     savedData.hasError
       ? "Não foi possível carregar os cadastros salvos; os dados de demonstração estão sendo exibidos."
-      : "",
+      : savedData.removedClinicalCatalogs
+        ? "Cadastros clínicos não estão disponíveis nesta versão."
+        : "",
   );
   const [noticeType, setNoticeType] = useState(
     savedData.hasError ? "error" : "success",
@@ -222,6 +223,11 @@ function App() {
     const values = Object.fromEntries(
       [...formData.entries()].map(([key, value]) => [key, value.trim()]),
     );
+    if (section === "catalogs" && isClinicalCatalog(values)) {
+      setNoticeType("error");
+      setNotice("Cadastros clínicos não estão disponíveis nesta versão.");
+      return;
+    }
     const duplicateCode = records[section].some(
       (record) =>
         record.id !== modalRecord?.id &&
@@ -514,9 +520,8 @@ function App() {
                           Selecione uma categoria
                         </option>
                         {[
-                          "Estágio clínico",
-                          "Esquema terapêutico",
-                          "Motivo de encerramento",
+                          "Categoria operacional",
+                          "Motivo administrativo de encerramento",
                         ].map((category) => (
                           <option key={category}>{category}</option>
                         ))}
