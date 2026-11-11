@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Button from "../../components/common/Button";
 import Card from "../../components/common/Card";
 import UsuariosAdmin from "./UsuariosAdmin";
@@ -175,8 +175,6 @@ function App() {
       previousFocus?.focus?.();
     };
   }, [modalRecord]);
-  const dataSection = sections[section] ? section : "units";
-  const config = sections[dataSection];
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -184,23 +182,21 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const rows = useMemo(
-    () =>
-      records[dataSection].filter((record) => {
-        const matchesQuery = Object.values(record).some((value) =>
-          String(value).toLowerCase().includes(query.toLowerCase()),
-        );
-        return (
-          matchesQuery &&
-          (status === "all" || record.active === (status === "active"))
-        );
-      }),
-    [records, dataSection, query, status],
-  );
-  const activeCount = records[dataSection].filter((record) => record.active).length;
-
   if (section === "users") return <UsuariosAdmin onSectionChange={setSection} />;
   if (section === "units") return <UnidadesAdmin onSectionChange={setSection} />;
+
+  const dataSection = section;
+  const config = sections[dataSection];
+  const rows = records[dataSection].filter((record) => {
+    const matchesQuery = Object.values(record).some((value) =>
+      String(value).toLowerCase().includes(query.toLowerCase()),
+    );
+    return (
+      matchesQuery &&
+      (status === "all" || record.active === (status === "active"))
+    );
+  });
+  const activeCount = records[dataSection].filter((record) => record.active).length;
 
   function persistRecords(nextRecords) {
     try {
