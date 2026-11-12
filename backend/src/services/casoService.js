@@ -198,8 +198,8 @@ function createCasoService({ pool, auditoriaService = null }) {
   }
 
   return {
-    async listar({ limite = 50, offset = 0 } = {}) {
-      return casoRepository.list({ limite, offset });
+    async listar({ limite = 50, offset = 0, codigo, nome } = {}) {
+      return casoRepository.list({ limite, offset, codigo, nome });
     },
 
     async consultar(codigo) {

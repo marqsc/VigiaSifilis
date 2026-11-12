@@ -86,6 +86,30 @@ function createPool() {
       if (caso) assignments.forEach((field, index) => { caso[field] = params[index]; });
       return [{}];
     }
+    if (normalizedSql.startsWith('SELECT c.codigo, c.semanas_gestacionais')) {
+      let selected = [...state.casos];
+      let paramIndex = 0;
+      if (normalizedSql.includes('c.codigo = ?')) {
+        const codigo = params[paramIndex++];
+        selected = selected.filter((caso) => caso.codigo === codigo);
+      }
+      if (normalizedSql.includes('LOWER(p.nome) LIKE ?')) {
+        const name = String(params[paramIndex++]).slice(1, -1).toLowerCase();
+        selected = selected.filter((caso) => state.pacientes.find((patient) => patient.id === caso.paciente_id).nome.toLowerCase().includes(name));
+      }
+      selected = selected.filter((caso) => state.pacientes.some((patient) => patient.id === caso.paciente_id));
+      const limit = params[paramIndex++];
+      const offset = params[paramIndex];
+      return [selected.slice(offset, offset + limit).map((caso) => {
+        const patient = state.pacientes.find((row) => row.id === caso.paciente_id);
+        return {
+          codigo: caso.codigo,
+          semanasGestacionais: caso.semanas_gestacionais,
+          statusAcompanhamento: caso.status_acompanhamento,
+          pacienteNome: patient.nome,
+        };
+      })];
+    }
     if (normalizedSql.startsWith('SELECT c.id')) {
       let selected = [...state.casos];
       if (normalizedSql.includes('WHERE c.id =')) selected = selected.filter((caso) => caso.id === params[0]);
@@ -289,6 +313,49 @@ test('casos can be created, listed, consulted and updated', async () => {
   assert.equal(caso.paciente.nome, 'Nome atualizado');
   assert.equal(caso.semanasGestacionais, 30);
   assert.equal(caso.paciente.cpf, '52998224725');
+});
+
+test('lista casos com filtros, paginação e campos mínimos seguros', async () => {
+  const { app } = createTestApp();
+  const casos = [
+    { codigo: 'VS-ALFA', paciente: validPatient, semanasGestacionais: 20 },
+    { codigo: 'VS-BETA', paciente: { nome: 'Maria Fictícia', cpf: '111.444.777-35', contato: '(71) 90000-0001' }, semanasGestacionais: 21 },
+    { codigo: 'VS-GAMA', paciente: { nome: 'Mariana Fictícia', cpf: '123.456.789-09', contato: '(71) 90000-0002' }, semanasGestacionais: null },
+  ];
+  for (const caso of casos) {
+    const created = await request(app, '/api/casos', jsonOptions('POST', caso, 'ADMINISTRADOR'));
+    assert.equal(created.status, 201);
+  }
+
+  const byCode = await request(app, '/api/casos?codigo=vs-beta', { perfil: 'ADMINISTRADOR' });
+  assert.equal(byCode.status, 200);
+  assert.deepEqual((await byCode.json()).casos, [{
+    codigo: 'VS-BETA', paciente: { nome: 'Maria Fictícia' }, semanasGestacionais: 21, statusAcompanhamento: 'Acompanhamento ativo',
+  }]);
+
+  const byName = await request(app, '/api/casos?nome=mari', { perfil: 'VIGILANCIA_EPIDEMIOLOGICA' });
+  assert.equal(byName.status, 200);
+  assert.deepEqual((await byName.json()).casos.map((caso) => caso.codigo), ['VS-BETA', 'VS-GAMA']);
+
+  const paged = await request(app, '/api/casos?limite=1&offset=1', { perfil: 'ADMINISTRADOR' });
+  assert.equal(paged.status, 200);
+  assert.deepEqual((await paged.json()).casos.map((caso) => caso.codigo), ['VS-BETA']);
+
+  const empty = await request(app, '/api/casos?nome=sem-correspondencia', { perfil: 'ADMINISTRADOR' });
+  assert.equal(empty.status, 200);
+  assert.deepEqual((await empty.json()).casos, []);
+
+  const serialized = JSON.stringify(await (await request(app, '/api/casos', { perfil: 'ADMINISTRADOR' })).json());
+  assert.doesNotMatch(serialized, /cpf|contato|52998224725|90000-000[12]/i);
+  assert.doesNotMatch(serialized, /tratamento|vdrl|dose|buscaAtiva|auditoria/i);
+});
+
+test('lista casos rejeita parâmetros de consulta inválidos', async () => {
+  const { app } = createTestApp();
+  for (const query of ['?limite=0', '?offset=-1', '?codigo=caso%20inválido', '?nome=', '?filtro=qualquer']) {
+    const response = await request(app, `/api/casos${query}`, { perfil: 'ADMINISTRADOR' });
+    assert.equal(response.status, 400, query);
+  }
 });
 
 test('casos support clinical dose registration, busca ativa contact and follow-up updates', async () => {
