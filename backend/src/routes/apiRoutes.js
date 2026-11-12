@@ -14,6 +14,7 @@ const { createUsuarioController } = require('../controllers/usuarioController');
 const { createUsuarioService } = require('../services/usuarioService');
 const { createUnidadeRoutes } = require('./unidadeRoutes');
 const { createUnidadeController } = require('../controllers/unidadeController');
+const { createUnidadeService } = require('../services/unidadeService');
 
 function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unidadeRepository, auditoriaRepository }) {
   const router = express.Router();
@@ -50,7 +51,7 @@ function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unid
     const authenticate = createAuthenticate({ jwtSecret, authService });
     const usuarioService = createUsuarioService({ usuarioRepository });
     const usuarioController = createUsuarioController(usuarioService, auditoriaService);
-    const unidadeController = createUnidadeController(unidadeRepository);
+    const unidadeController = createUnidadeController(unidadeRepository, createUnidadeService(unidadeRepository));
 
     router.use('/usuarios', createUsuarioRoutes({ usuarioController, authenticate }));
     router.use('/unidades', createUnidadeRoutes({ unidadeController, authenticate }));
