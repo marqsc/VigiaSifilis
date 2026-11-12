@@ -229,6 +229,19 @@ test('Administrador cria, edita, inativa e reativa unidade', async () => {
   assert.equal(editada.status, 200);
   assert.equal(editada.body.unidade.nome, 'UBS Nova Atualizada (fictícia)');
 
+  const cta = await call(app, 'POST', '/api/unidades', {
+    token,
+    body: { nome: 'CTA Fictício', cnes: '9000005', tipo: 'CTA' },
+  });
+  assert.equal(cta.status, 201);
+  assert.equal(cta.body.unidade.tipo, 'CTA');
+  const maternidade = await call(app, 'PATCH', '/api/unidades/5', {
+    token,
+    body: { tipo: 'Maternidade' },
+  });
+  assert.equal(maternidade.status, 200);
+  assert.equal(maternidade.body.unidade.tipo, 'MATERNIDADE');
+
   const inativada = await call(app, 'PATCH', '/api/unidades/4/status', { token, body: { ativa: false } });
   assert.equal(inativada.status, 200);
   assert.equal(inativada.body.unidade.ativa, false);
@@ -256,6 +269,10 @@ test('manutenção de unidades valida dados, CNES duplicado e inexistência', as
   const duplicado = await call(app, 'POST', '/api/unidades', { token, body: { nome: 'UBS 2', cnes: '9000004', tipo: 'UBS' } });
   assert.equal(duplicado.status, 409);
   assert.deepEqual(duplicado.body, { erro: 'CNES já cadastrado.' });
+  assert.equal((await call(app, 'POST', '/api/unidades', { token, body: { nome: 'CTA 1', cnes: '9000005', tipo: 'CTA' } })).status, 201);
+  const duplicadoNoPatch = await call(app, 'PATCH', '/api/unidades/5', { token, body: { cnes: '9000004' } });
+  assert.equal(duplicadoNoPatch.status, 409);
+  assert.deepEqual(duplicadoNoPatch.body, { erro: 'CNES já cadastrado.' });
 });
 
 test('somente Administrador altera unidades', async () => {

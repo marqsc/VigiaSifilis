@@ -26,7 +26,15 @@ As rotas usam `/api/unidades` e exigem JWT no cabeçalho `Authorization: Bearer 
 
 - `nome` é obrigatório na criação, não pode conter apenas espaços e possui até 150 caracteres.
 - `cnes` é opcional; quando informado, contém exatamente sete caracteres alfanuméricos.
-- `tipo` é opcional; o único valor presente no modelo atual é `UBS`.
+- `tipo` é opcional e aceita somente os valores deste catálogo:
+
+| Valor enviado à API | Tipo da unidade |
+| --- | --- |
+| `UBS` | Unidade Básica de Saúde |
+| `CTA` | Centro de Testagem e Aconselhamento |
+| `MATERNIDADE` | Maternidade |
+
+Novos tipos dependem de decisão futura do Tech Lead.
 - CNES duplicado retorna `409 Conflict` com mensagem segura.
 
 ## Situação

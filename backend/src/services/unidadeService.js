@@ -1,7 +1,7 @@
 const { ValidationError, NotFoundError, ConflictError } = require('../errors');
 
-// O único tipo presente nas migrations, seeds e testes vigentes.
-const TIPOS_UNIDADE = ['UBS'];
+// Catálogo aprovado para a manutenção administrativa de unidades.
+const TIPOS_UNIDADE = ['UBS', 'CTA', 'MATERNIDADE'];
 const CNES_PATTERN = /^[A-Z0-9]{7}$/;
 
 function lancarSeInvalido(campos) {
