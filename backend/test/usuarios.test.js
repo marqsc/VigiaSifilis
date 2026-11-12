@@ -15,6 +15,8 @@ const UNIDADES = [
 // Repositórios em memória: exercitam rotas, middlewares e regras sem MySQL.
 function createFakes() {
   let nextId = 10;
+  let nextUnitId = 4;
+  const unidades = UNIDADES.map((unidade) => ({ ...unidade }));
   const users = new Map([
     [1, { id: 1, nome: 'Admin', email: 'admin@exemplo.local', perfil: 'ADMINISTRADOR', ativo: true, unidadeIds: [], criadoEm: 'x' }],
     [2, { id: 2, nome: 'Vigilância', email: 'vig@exemplo.local', perfil: 'VIGILANCIA_EPIDEMIOLOGICA', ativo: true, unidadeIds: [], criadoEm: 'x' }],
@@ -45,8 +47,29 @@ function createFakes() {
     async setActive(id, ativo) { users.get(id).ativo = ativo; return view(users.get(id)); },
   };
   const unidadeRepository = {
-    async listar({ ids, apenasAtivas }) { return UNIDADES.filter((u) => (!ids || ids.includes(u.id)) && (!apenasAtivas || u.ativa)); },
-    async findById(id) { return UNIDADES.find((u) => u.id === id) || null; },
+    async listar({ ids, apenasAtivas }) { return unidades.filter((u) => (!ids || ids.includes(u.id)) && (!apenasAtivas || u.ativa)); },
+    async findById(id) { return unidades.find((u) => u.id === id) || null; },
+    async create(values) {
+      if (values.cnes && unidades.some((unidade) => unidade.cnes === values.cnes)) {
+        const error = new Error('Duplicate CNES'); error.code = 'ER_DUP_ENTRY'; throw error;
+      }
+      const unidade = { id: nextUnitId++, ativa: true, ...values };
+      unidades.push(unidade);
+      return { ...unidade };
+    },
+    async update(id, values) {
+      const unidade = unidades.find((item) => item.id === id);
+      if (values.cnes && unidades.some((item) => item.id !== id && item.cnes === values.cnes)) {
+        const error = new Error('Duplicate CNES'); error.code = 'ER_DUP_ENTRY'; throw error;
+      }
+      Object.assign(unidade, values);
+      return { ...unidade };
+    },
+    async setActive(id, ativa) {
+      const unidade = unidades.find((item) => item.id === id);
+      unidade.ativa = ativa;
+      return { ...unidade };
+    },
   };
   const auditoriaRepository = {
     async registrar() { return 1; },
@@ -54,7 +77,7 @@ function createFakes() {
       return { linhas: [], total: 0, pagina: Number(pagina), tamanhoPagina: Number(tamanhoPagina) };
     },
   };
-  return { userRepository, usuarioRepository, unidadeRepository, auditoriaRepository, users };
+  return { userRepository, usuarioRepository, unidadeRepository, auditoriaRepository, users, unidades };
 }
 
 function setup() {
@@ -187,6 +210,63 @@ test('unidade por id: profissional recebe 403 fora do seu vínculo e 200 dentro'
   assert.equal((await call(app, 'GET', '/api/unidades/1', { token })).status, 200);
   assert.equal((await call(app, 'GET', '/api/unidades/2', { token })).status, 403);
   assert.equal((await call(app, 'GET', '/api/unidades/2', { token: tokenDe(2, 'VIGILANCIA_EPIDEMIOLOGICA') })).status, 200);
+});
+
+test('Administrador cria, edita, inativa e reativa unidade', async () => {
+  const { app } = setup();
+  const token = tokenDe(1);
+  const criada = await call(app, 'POST', '/api/unidades', {
+    token,
+    body: { nome: 'UBS Nova (fictícia)', cnes: '9000004', tipo: 'UBS' },
+  });
+  assert.equal(criada.status, 201);
+  assert.deepEqual(criada.body.unidade, { id: 4, nome: 'UBS Nova (fictícia)', cnes: '9000004', tipo: 'UBS', ativa: true });
+
+  const editada = await call(app, 'PATCH', '/api/unidades/4', {
+    token,
+    body: { nome: 'UBS Nova Atualizada (fictícia)' },
+  });
+  assert.equal(editada.status, 200);
+  assert.equal(editada.body.unidade.nome, 'UBS Nova Atualizada (fictícia)');
+
+  const inativada = await call(app, 'PATCH', '/api/unidades/4/status', { token, body: { ativa: false } });
+  assert.equal(inativada.status, 200);
+  assert.equal(inativada.body.unidade.ativa, false);
+  const reativada = await call(app, 'PATCH', '/api/unidades/4/status', { token, body: { ativa: true } });
+  assert.equal(reativada.status, 200);
+  assert.equal(reativada.body.unidade.ativa, true);
+});
+
+test('manutenção de unidades valida dados, CNES duplicado e inexistência', async () => {
+  const { app } = setup();
+  const token = tokenDe(1);
+  for (const body of [
+    { nome: '   ', cnes: '9000004', tipo: 'UBS' },
+    { nome: 'UBS inválida', cnes: '123', tipo: 'UBS' },
+    { nome: 'UBS inválida', cnes: '9000004', tipo: 'HOSPITAL' },
+  ]) {
+    assert.equal((await call(app, 'POST', '/api/unidades', { token, body })).status, 400);
+  }
+  assert.equal((await call(app, 'PATCH', '/api/unidades/1', { token, body: {} })).status, 400);
+  assert.equal((await call(app, 'PATCH', '/api/unidades/1/status', { token, body: { ativa: 'false' } })).status, 400);
+  assert.equal((await call(app, 'PATCH', '/api/unidades/invalida', { token, body: { nome: 'UBS' } })).status, 400);
+  assert.equal((await call(app, 'PATCH', '/api/unidades/999', { token, body: { nome: 'UBS' } })).status, 404);
+
+  assert.equal((await call(app, 'POST', '/api/unidades', { token, body: { nome: 'UBS 1', cnes: '9000004', tipo: 'UBS' } })).status, 201);
+  const duplicado = await call(app, 'POST', '/api/unidades', { token, body: { nome: 'UBS 2', cnes: '9000004', tipo: 'UBS' } });
+  assert.equal(duplicado.status, 409);
+  assert.deepEqual(duplicado.body, { erro: 'CNES já cadastrado.' });
+});
+
+test('somente Administrador altera unidades', async () => {
+  const { app } = setup();
+  const body = { nome: 'UBS Nova', cnes: '9000004', tipo: 'UBS' };
+  assert.equal((await call(app, 'POST', '/api/unidades', { body })).status, 401);
+  for (const token of [tokenDe(2, 'VIGILANCIA_EPIDEMIOLOGICA'), tokenDe(3, 'PROFISSIONAL_UNIDADE')]) {
+    assert.equal((await call(app, 'POST', '/api/unidades', { token, body })).status, 403);
+    assert.equal((await call(app, 'PATCH', '/api/unidades/1', { token, body: { nome: 'Alterada' } })).status, 403);
+    assert.equal((await call(app, 'PATCH', '/api/unidades/1/status', { token, body: { ativa: false } })).status, 403);
+  }
 });
 
 test('logout autenticado retorna 204', async () => {
