@@ -1,62 +1,52 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, RefreshCw, Search, Users } from 'lucide-react';
 import { listarCasos } from '../../services/casos';
 import './CasosLista.css';
 
-function normalizarBusca(valor) {
-  return valor
-    .trim()
-    .toLocaleLowerCase('pt-BR')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
+const PAGE_SIZE = 20;
 
 export default function CasosLista() {
   const [casos, setCasos] = useState([]);
   const [busca, setBusca] = useState('');
+  const [tipoBusca, setTipoBusca] = useState('nome');
+  const [offset, setOffset] = useState(0);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
+  const requisicaoAtual = useRef(0);
 
   const carregarCasos = useCallback(async () => {
+    const requisicao = ++requisicaoAtual.current;
     setCarregando(true);
     setErro('');
     try {
-      setCasos(await listarCasos());
+      const filtros = {
+        limite: PAGE_SIZE,
+        offset,
+        ...(busca.trim() ? { [tipoBusca]: busca.trim() } : {}),
+      };
+      const dados = await listarCasos(filtros);
+      if (requisicao === requisicaoAtual.current) setCasos(dados);
     } catch (error) {
-      setErro(error);
+      if (requisicao === requisicaoAtual.current) setErro(error);
     } finally {
-      setCarregando(false);
+      if (requisicao === requisicaoAtual.current) setCarregando(false);
     }
-  }, []);
+  }, [busca, offset, tipoBusca]);
 
   useEffect(() => {
-    let ativo = true;
-    listarCasos()
-      .then((dados) => {
-        if (ativo) setCasos(dados);
-      })
-      .catch((error) => {
-        if (ativo) setErro(error);
-      })
-      .finally(() => {
-        if (ativo) setCarregando(false);
-      });
+    const timer = window.setTimeout(carregarCasos, 0);
+    return () => window.clearTimeout(timer);
+  }, [carregarCasos]);
 
-    return () => {
-      ativo = false;
-    };
-  }, []);
+  function invalidarConsultaEmAndamento() {
+    requisicaoAtual.current += 1;
+    setCarregando(true);
+    setErro('');
+  }
 
-  const casosFiltrados = useMemo(() => {
-    const termo = normalizarBusca(busca);
-    if (!termo) return casos;
-
-    return casos.filter((caso) => (
-      normalizarBusca(caso.codigo || '').includes(termo)
-      || normalizarBusca(caso.paciente?.nome || '').includes(termo)
-    ));
-  }, [busca, casos]);
+  const temProximaPagina = casos.length === PAGE_SIZE;
+  const paginaAtual = Math.floor(offset / PAGE_SIZE) + 1;
 
   const mensagemErro = erro?.status === 403
     ? 'Seu perfil não tem permissão para consultar os casos.'
@@ -86,16 +76,37 @@ export default function CasosLista() {
 
       <div className="casos-lista__search">
         <Search size={19} aria-hidden="true" />
+        <label className="casos-lista__filter-label" htmlFor="tipo-busca-casos">
+          Buscar por
+        </label>
+        <select
+          id="tipo-busca-casos"
+          value={tipoBusca}
+          onChange={(event) => {
+            invalidarConsultaEmAndamento();
+            setTipoBusca(event.target.value);
+            setBusca('');
+            setOffset(0);
+          }}
+        >
+          <option value="nome">Nome</option>
+          <option value="codigo">Código</option>
+        </select>
         <label className="casos-lista__visually-hidden" htmlFor="busca-casos">
-          Buscar por código do caso ou nome da paciente
+          {tipoBusca === 'codigo' ? 'Buscar por código do caso' : 'Buscar por nome da paciente'}
         </label>
         <input
           id="busca-casos"
           type="search"
           value={busca}
-          onChange={(event) => setBusca(event.target.value)}
-          placeholder="Código do caso ou nome da paciente"
+          onChange={(event) => {
+            invalidarConsultaEmAndamento();
+            setBusca(event.target.value);
+            setOffset(0);
+          }}
+          placeholder={tipoBusca === 'codigo' ? 'Ex.: VS-0251' : 'Nome da paciente'}
           autoComplete="off"
+          maxLength={tipoBusca === 'codigo' ? 20 : 150}
         />
       </div>
 
@@ -112,19 +123,35 @@ export default function CasosLista() {
               <button type="button" onClick={carregarCasos}>Tentar novamente</button>
             )}
           </div>
-        ) : casosFiltrados.length === 0 ? (
-          <div className="casos-lista__state">
-            <Users size={26} aria-hidden="true" />
-            <p>{busca ? 'Nenhum caso corresponde à pesquisa.' : 'Nenhum caso cadastrado.'}</p>
-          </div>
+        ) : casos.length === 0 ? (
+          <>
+            <div className="casos-lista__state">
+              <Users size={26} aria-hidden="true" />
+              <p>{busca ? 'Nenhum caso corresponde à pesquisa.' : 'Nenhum caso cadastrado.'}</p>
+            </div>
+            {offset > 0 && (
+              <nav className="casos-lista__pagination" aria-label="Paginação de casos">
+                <button
+                  type="button"
+                  onClick={() => {
+                    invalidarConsultaEmAndamento();
+                    setOffset((valorAtual) => Math.max(0, valorAtual - PAGE_SIZE));
+                  }}
+                >
+                  Anterior
+                </button>
+                <span aria-live="polite">Página {paginaAtual}</span>
+              </nav>
+            )}
+          </>
         ) : (
           <>
             <div className="casos-lista__count" aria-live="polite">
-              {casosFiltrados.length} {casosFiltrados.length === 1 ? 'caso encontrado' : 'casos encontrados'}
+              {casos.length} {casos.length === 1 ? 'caso encontrado nesta página' : 'casos encontrados nesta página'}
             </div>
             <ul className="casos-lista__items">
-              {casosFiltrados.map((caso) => (
-                <li className="casos-lista__item" key={caso.id}>
+              {casos.map((caso) => (
+                <li className="casos-lista__item" key={caso.codigo}>
                   <Link className="casos-lista__link" to={`/casos/${encodeURIComponent(caso.codigo)}`}>
                     <span className="casos-lista__item-content">
                       <span className="casos-lista__code">{caso.codigo}</span>
@@ -138,6 +165,31 @@ export default function CasosLista() {
                 </li>
               ))}
             </ul>
+            <nav className="casos-lista__pagination" aria-label="Paginação de casos">
+              <button
+                type="button"
+                onClick={() => {
+                  invalidarConsultaEmAndamento();
+                  setOffset((valorAtual) => Math.max(0, valorAtual - PAGE_SIZE));
+                }}
+                disabled={offset === 0 || carregando}
+              >
+                Anterior
+              </button>
+              <span aria-live="polite">Página {paginaAtual}</span>
+              {temProximaPagina && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    invalidarConsultaEmAndamento();
+                    setOffset((valorAtual) => valorAtual + PAGE_SIZE);
+                  }}
+                  disabled={carregando}
+                >
+                  Próxima
+                </button>
+              )}
+            </nav>
           </>
         )}
       </section>
