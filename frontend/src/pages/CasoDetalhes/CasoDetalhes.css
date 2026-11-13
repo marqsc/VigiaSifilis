@@ -46,10 +46,29 @@
 }
 
 .case-header__eyebrow {
+  display: block;
   color: var(--color-primary-pink);
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.5px;
+}
+
+.case-header__back {
+  display: inline-flex;
+  margin-bottom: 8px;
+  color: var(--color-primary-pink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.case-header__back:hover {
+  text-decoration: underline;
+}
+
+.case-header__back:focus-visible {
+  outline: 3px solid rgba(224, 62, 123, 0.28);
+  outline-offset: 3px;
 }
 
 .case-header h1,
@@ -994,6 +1013,12 @@
 .caso-state-box__text {
   font-size: 1rem;
   color: var(--color-text-body);
+}
+
+.caso-state-box a {
+  color: var(--color-primary-pink);
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .caso-global-error {

@@ -1,5 +1,22 @@
 import { api } from './api';
 
+export async function listarCasos({ codigo, nome, limite = 20, offset = 0 } = {}) {
+  const params = new URLSearchParams({
+    limite: String(limite),
+    offset: String(offset),
+  });
+
+  if (codigo?.trim()) params.set('codigo', codigo.trim());
+  if (nome?.trim()) params.set('nome', nome.trim());
+
+  const data = await api(`/casos?${params.toString()}`);
+  if (!Array.isArray(data?.casos)) {
+    throw new Error('A resposta da API de casos está em um formato inválido.');
+  }
+
+  return data.casos;
+}
+
 export async function getCaso(codigo) {
   const data = await api(`/casos/${codigo}`);
   return data.caso;

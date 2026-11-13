@@ -19,7 +19,7 @@ function destinoAposLogin(location) {
   const from = location.state?.from;
   if (typeof from === 'string' && from) return from;
   if (from?.pathname) return from.pathname;
-  return '/casos/VS-0251';
+  return '/casos';
 }
 
 export default function Login() {
