@@ -4,6 +4,15 @@
   gap: 18px;
 }
 
+.modal-dose-form__error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--border-radius-sm);
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-size: 0.8125rem;
+}
+
 .form-group {
   display: flex;
   flex-direction: column;

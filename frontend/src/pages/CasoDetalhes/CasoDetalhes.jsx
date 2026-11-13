@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import Card from '../../components/common/Card';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
@@ -7,6 +7,7 @@ import Tabs from '../../components/common/Tabs';
 import AlertBox from '../../components/common/AlertBox';
 import ModalRegistrarDose from '../../components/casos/ModalRegistrarDose';
 import ModalBuscaAtiva from '../../components/casos/ModalBuscaAtiva';
+import ModalRegistrarSeguimento from '../../components/casos/ModalRegistrarSeguimento';
 import {
   getCaso,
   listarDoses,
@@ -14,15 +15,8 @@ import {
   registrarBuscaAtiva,
   salvarSeguimento,
 } from '../../services/casos';
-import { RefreshCw, Save } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import './CasoDetalhes.css';
-
-const emptySeguimento = {
-  classificacaoTratamento: '',
-  numero: '',
-  data: '',
-  titulacao: '',
-};
 
 function formatarData(data) {
   if (!data) return 'Não informado';
@@ -60,7 +54,8 @@ export default function CasoDetalhes() {
   const [activeTab, setActiveTab] = useState('resumo');
   const [isModalDoseOpen, setIsModalDoseOpen] = useState(false);
   const [isModalBuscaOpen, setIsModalBuscaOpen] = useState(false);
-  const [seguimentoForm, setSeguimentoForm] = useState(emptySeguimento);
+  const [isModalSeguimentoOpen, setIsModalSeguimentoOpen] = useState(false);
+  const [atualizandoSeguimento, setAtualizandoSeguimento] = useState(false);
 
   const carregarDoses = useCallback(async () => {
     try {
@@ -142,34 +137,32 @@ export default function CasoDetalhes() {
     }
   }
 
-  async function handleSalvarSeguimento(event) {
-    event.preventDefault();
+  async function handleSalvarSeguimento(payload) {
     setSalvando(true);
     setErroOperacao('');
     setSucessoSeguimento('');
 
-    const vdrlMensal = seguimentoForm.numero && seguimentoForm.data && seguimentoForm.titulacao
-      ? [{
-        numero: Number(seguimentoForm.numero),
-        data: seguimentoForm.data,
-        titulacao: seguimentoForm.titulacao,
-      }]
-      : [];
-
     try {
-      const casoAtualizado = await salvarSeguimento(codigoCaso, {
-        ...(seguimentoForm.classificacaoTratamento
-          ? { classificacaoTratamento: seguimentoForm.classificacaoTratamento }
-          : {}),
-        vdrlMensal,
-      });
+      const casoAtualizado = await salvarSeguimento(codigoCaso, payload);
       setCaso(casoAtualizado);
-      setSeguimentoForm(emptySeguimento);
       setSucessoSeguimento('Dados de seguimento salvos com sucesso.');
+      return true;
     } catch {
-      setErroOperacao('Não foi possível salvar o seguimento. Nenhuma alteração foi salva.');
+      return false;
     } finally {
       setSalvando(false);
+    }
+  }
+
+  async function atualizarSeguimento() {
+    setAtualizandoSeguimento(true);
+    setErroOperacao('');
+    try {
+      setCaso(await getCaso(codigoCaso));
+    } catch {
+      setErroOperacao('Não foi possível atualizar o seguimento. Tente novamente.');
+    } finally {
+      setAtualizandoSeguimento(false);
     }
   }
 
@@ -198,6 +191,7 @@ export default function CasoDetalhes() {
     <div className="case-details-page">
       <header className="case-header">
         <div>
+          <Link className="case-header__back" to="/casos">← Voltar para casos</Link>
           <span className="case-header__eyebrow">CASO</span>
           <h1>{caso.codigo || codigoCaso}</h1>
           <p>{caso.paciente?.nome || 'Paciente não informado'}</p>
@@ -299,26 +293,29 @@ export default function CasoDetalhes() {
 
       {activeTab === 'seguimento' && (
         <Card padding="lg">
-          <h2 className="section-title">Seguimento</h2>
-          <p className="section-subtitle">Preencha manualmente somente as informações a serem registradas.</p>
+          <div className="card-header-with-action">
+            <div><h2 className="section-title">Seguimento</h2></div>
+            <div className="card-header-actions">
+              <Button variant="outline" size="sm" onClick={atualizarSeguimento} disabled={atualizandoSeguimento} aria-label="Atualizar seguimento"><RefreshCw size={15} /></Button>
+              <Button variant="primary" onClick={() => setIsModalSeguimentoOpen(true)}>Registrar seguimento</Button>
+            </div>
+          </div>
           {sucessoSeguimento && <AlertBox variant="success" role="status">{sucessoSeguimento}</AlertBox>}
           {seguimentos.length === 0 ? <p className="empty-tab-state">Nenhum exame informado.</p> : (
             <div className="vdrl-table-container"><table className="vdrl-table"><thead><tr><th>Registro</th><th>Data</th><th>Resultado informado</th></tr></thead><tbody>{seguimentos.map((item) => <tr key={item.id}><td>{item.numero || '—'}</td><td>{item.data || 'Não informado'}</td><td>{item.titulacao || 'Não informado'}</td></tr>)}</tbody></table></div>
           )}
-          <form onSubmit={handleSalvarSeguimento} className="vdrl-form">
-            <div className="form-grid">
-              <label>Classificação registrada<input value={seguimentoForm.classificacaoTratamento} onChange={(event) => setSeguimentoForm((atual) => ({ ...atual, classificacaoTratamento: event.target.value }))} /></label>
-              <label>Número do exame<input type="number" min="1" value={seguimentoForm.numero} onChange={(event) => setSeguimentoForm((atual) => ({ ...atual, numero: event.target.value }))} /></label>
-              <label>Data do exame<input type="date" value={seguimentoForm.data} onChange={(event) => setSeguimentoForm((atual) => ({ ...atual, data: event.target.value }))} /></label>
-              <label>Resultado informado<input value={seguimentoForm.titulacao} onChange={(event) => setSeguimentoForm((atual) => ({ ...atual, titulacao: event.target.value }))} /></label>
-            </div>
-            <div className="seguimento-actions-bar"><Button variant="primary" type="submit" disabled={salvando}><Save size={16} />{salvando ? 'Salvando...' : 'Salvar seguimento'}</Button></div>
-          </form>
         </Card>
       )}
 
       <ModalRegistrarDose isOpen={isModalDoseOpen} onClose={() => setIsModalDoseOpen(false)} onSalvarDose={handleSalvarDose} salvando={salvando} />
       <ModalBuscaAtiva isOpen={isModalBuscaOpen} onClose={() => setIsModalBuscaOpen(false)} onSalvarBuscaAtiva={handleSalvarBuscaAtiva} salvando={salvando} />
+      <ModalRegistrarSeguimento
+        isOpen={isModalSeguimentoOpen}
+        onClose={() => setIsModalSeguimentoOpen(false)}
+        onSalvarSeguimento={handleSalvarSeguimento}
+        numerosRegistrados={seguimentos.map((item) => Number(item.numero))}
+        salvando={salvando}
+      />
     </div>
   );
 }
