@@ -23,6 +23,10 @@ export function descreverEvento(evento, usuariosPorId, unidadesPorId) {
     case 'USER_DEACTIVATED': return `desativou ${alvo}`
     case 'USER_UNIT_LINKED': return `vinculou ${alvo} a ${unidade}`
     case 'USER_UNIT_UNLINKED': return `removeu o vínculo de ${alvo} com ${unidade}`
+    case 'UNIT_CREATED': return `cadastrou a unidade ${evento.detalhes?.nome || `#${evento.entidade_id}`}`
+    case 'UNIT_UPDATED': return `atualizou a unidade ${evento.detalhes?.nome || `#${evento.entidade_id}`}`
+    case 'UNIT_ACTIVATED': return `ativou a unidade #${evento.entidade_id}`
+    case 'UNIT_DEACTIVATED': return `inativou a unidade #${evento.entidade_id}`
     default: return evento.acao
   }
 }

@@ -75,6 +75,42 @@ a.admin-tabs__item {
 .user-filters {
   flex-wrap: wrap;
 }
+
+.unit-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.text-action {
+  padding: 4px 0;
+  color: var(--color-primary-pink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.text-action:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.text-action--danger {
+  color: #b91c1c;
+}
+
+.unit-form {
+  display: grid;
+  gap: 16px;
+}
+
+.unit-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
 .admin-inline-error {
   margin: 0 24px 12px;
 }

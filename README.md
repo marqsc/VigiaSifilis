@@ -176,6 +176,11 @@ A API responde em `http://localhost:3001/health`.
 
 ## API
 
+- `GET /api/unidades`: lista unidades; Administradores podem usar `?ativas=true` ou `?ativas=false` para filtrar. Sem parâmetro, lista todas;
+- `POST /api/unidades`: cadastra unidade (Administrador);
+- `PATCH /api/unidades/:unidadeId`: edita nome, CNES e tipo (Administrador);
+- `PATCH /api/unidades/:unidadeId/status`: ativa ou inativa uma unidade sem exclusão física (Administrador);
+
 - `GET /health`: disponibilidade da API;
 - `POST /api/auth/login`: recebe `email` e `senha`, emitindo um JWT para credenciais válidas;
 - `GET /api/auth/me`: retorna os dados seguros do usuário autenticado com `Authorization: Bearer <token>`.
