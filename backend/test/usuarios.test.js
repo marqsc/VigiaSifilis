@@ -47,7 +47,7 @@ function createFakes() {
     async setActive(id, ativo) { users.get(id).ativo = ativo; return view(users.get(id)); },
   };
   const unidadeRepository = {
-    async listar({ ids, apenasAtivas }) { return unidades.filter((u) => (!ids || ids.includes(u.id)) && (!apenasAtivas || u.ativa)); },
+    async listar({ ids, ativa }) { return unidades.filter((u) => (!ids || ids.includes(u.id)) && (ativa === undefined || u.ativa === ativa)); },
     async findById(id) { return unidades.find((u) => u.id === id) || null; },
     async create(values) {
       if (values.cnes && unidades.some((unidade) => unidade.cnes === values.cnes)) {
@@ -202,6 +202,26 @@ test('unidades: profissional vê só as suas; vigilância e admin veem toda a re
   assert.deepEqual(prof.body.unidades.map((u) => u.id), [1]);
   const vig = await call(app, 'GET', '/api/unidades', { token: tokenDe(2, 'VIGILANCIA_EPIDEMIOLOGICA') });
   assert.equal(vig.body.unidades.length, 3);
+});
+
+test('unidades filtram ativas e inativas sem ampliar a visibilidade por perfil', async () => {
+  const { app } = setup();
+  const admin = tokenDe(1);
+  const vig = tokenDe(2, 'VIGILANCIA_EPIDEMIOLOGICA');
+  const profissional = tokenDe(3, 'PROFISSIONAL_UNIDADE');
+
+  assert.deepEqual((await call(app, 'GET', '/api/unidades', { token: admin })).body.unidades.map((u) => u.id), [1, 2, 3]);
+  assert.deepEqual((await call(app, 'GET', '/api/unidades?ativas=true', { token: admin })).body.unidades.map((u) => u.id), [1, 2]);
+  assert.deepEqual((await call(app, 'GET', '/api/unidades?ativas=false', { token: admin })).body.unidades.map((u) => u.id), [3]);
+
+  assert.deepEqual((await call(app, 'GET', '/api/unidades?ativas=false', { token: vig })).body.unidades.map((u) => u.id), [3]);
+  assert.deepEqual((await call(app, 'GET', '/api/unidades', { token: profissional })).body.unidades.map((u) => u.id), [1]);
+  assert.deepEqual((await call(app, 'GET', '/api/unidades?ativas=true', { token: profissional })).body.unidades.map((u) => u.id), [1]);
+  assert.deepEqual((await call(app, 'GET', '/api/unidades?ativas=false', { token: profissional })).body.unidades, []);
+
+  const invalido = await call(app, 'GET', '/api/unidades?ativas=sim', { token: admin });
+  assert.equal(invalido.status, 400);
+  assert.deepEqual(invalido.body, { erro: 'Parâmetro ativas inválido.', campos: { ativas: 'Informe true ou false.' } });
 });
 
 test('unidade por id: profissional recebe 403 fora do seu vínculo e 200 dentro', async () => {
