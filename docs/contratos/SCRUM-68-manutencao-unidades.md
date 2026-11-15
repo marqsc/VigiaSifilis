@@ -12,6 +12,18 @@ As rotas usam `/api/unidades` e exigem JWT no cabeçalho `Authorization: Bearer 
 | Editar | `PATCH /api/unidades/:unidadeId` | `ADMINISTRADOR` |
 | Alterar situação | `PATCH /api/unidades/:unidadeId/status` | `ADMINISTRADOR` |
 
+### Filtro de situação na listagem
+
+`GET /api/unidades` aceita o parâmetro opcional `ativas`:
+
+| Consulta | Resultado |
+| --- | --- |
+| Sem `ativas` | Todas as unidades permitidas ao perfil. |
+| `?ativas=true` | Somente unidades ativas permitidas ao perfil. |
+| `?ativas=false` | Somente unidades inativas permitidas ao perfil. |
+
+Somente os valores textuais `true` e `false` são aceitos; outro valor retorna `400 Bad Request`. O filtro não altera a visibilidade: Administrador e Vigilância veem a rede, enquanto Profissional visualiza apenas as unidades às quais está vinculado.
+
 ## Carga de criação e edição
 
 `POST` aceita `nome`, `cnes` e `tipo`; `PATCH` aceita qualquer subconjunto não vazio desses campos.

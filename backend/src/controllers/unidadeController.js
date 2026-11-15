@@ -1,14 +1,21 @@
-const { NotFoundError } = require('../errors');
+const { NotFoundError, ValidationError } = require('../errors');
 const { unidadesPermitidas } = require('../config/permissoes');
 const { parseId } = require('./usuarioController');
 
 function createUnidadeController(unidadeRepository, unidadeService) {
+  function parseAtivas(value) {
+    if (value === undefined) return undefined;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    throw new ValidationError('Parâmetro ativas inválido.', { ativas: 'Informe true ou false.' });
+  }
+
   return {
     // Cada perfil enxerga apenas as unidades que a política permite.
     async listar(request, response) {
       const unidades = await unidadeRepository.listar({
         ids: unidadesPermitidas(request.auth),
-        apenasAtivas: request.query.ativas === 'true',
+        ativa: parseAtivas(request.query.ativas),
       });
       return response.json({ unidades });
     },

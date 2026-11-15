@@ -3,12 +3,15 @@ function createUnidadeRepository(pool) {
   const normalizar = (row) => ({ ...row, ativa: Boolean(row.ativa) });
   return {
     // ids === null: todas as unidades; array: somente essas.
-    async listar({ ids = null, apenasAtivas = false } = {}) {
+    async listar({ ids = null, ativa } = {}) {
       if (Array.isArray(ids) && ids.length === 0) return [];
       const condicoes = [];
       const params = [];
       if (Array.isArray(ids)) { condicoes.push('id IN (?)'); params.push(ids); }
-      if (apenasAtivas) condicoes.push('ativa = TRUE');
+      if (typeof ativa === 'boolean') {
+        condicoes.push('ativa = ?');
+        params.push(ativa);
+      }
       const where = condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '';
       const [rows] = await pool.query(`SELECT ${COLS} FROM unidades_saude ${where} ORDER BY nome`, params);
       return rows.map(normalizar);
