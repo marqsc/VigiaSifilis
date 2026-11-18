@@ -51,8 +51,9 @@ data, vínculo de caso com unidade capaz de restringir dados por unidade.
 | Criar pendência | Sim | Sim | Não |
 | Resolver pendência | Sim | Sim | Não |
 
-Os detalhes de estado, evidência, campos e interrupção serão definidos no
-contrato da SCRUM-79. A ausência de acesso do profissional nesta fase evita
+Os detalhes de estado, evidência, campos e interrupção estão definidos no
+[contrato operacional da SCRUM-79](SCRUM-79-contrato-pendencias-operacionais.md).
+A ausência de acesso do profissional nesta fase evita
 expor pendências de casos de outras unidades enquanto o modelo ainda não tem
 escopo territorial aplicável.
 
