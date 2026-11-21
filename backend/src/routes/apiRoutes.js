@@ -15,6 +15,9 @@ const { createUsuarioService } = require('../services/usuarioService');
 const { createUnidadeRoutes } = require('./unidadeRoutes');
 const { createUnidadeController } = require('../controllers/unidadeController');
 const { createUnidadeService } = require('../services/unidadeService');
+const { createPendenciaRoutes } = require('./pendenciaRoutes');
+const { createPendenciaController } = require('../controllers/pendenciaController');
+const { createPendenciaService } = require('../services/pendenciaService');
 
 function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unidadeRepository, auditoriaRepository }) {
   const router = express.Router();
@@ -22,12 +25,15 @@ function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unid
   const auditoriaRepositoryResolvido = auditoriaRepository || createAuditoriaRepository(pool);
   const auditoriaService = createAuditoriaService({ auditoriaRepository: auditoriaRepositoryResolvido });
   const auditoriaController = createAuditoriaController(auditoriaService);
+  const pendenciaService = createPendenciaService({ pool, auditoriaService });
+  const pendenciaController = createPendenciaController(pendenciaService);
+  const authenticate = createAuthenticate({ jwtSecret, authService });
 
   router.use(
     '/auth',
     createAuthRoutes({
       authController: createAuthController(authService, auditoriaService), // NOVO: + auditoriaService
-      authenticate: createAuthenticate({ jwtSecret, authService }),
+      authenticate,
     })
   );
 
@@ -35,20 +41,27 @@ function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unid
     '/auditoria',
     createAuditoriaRoutes({
       auditoriaController,
-      authenticate: createAuthenticate({ jwtSecret, authService }),
+      authenticate,
     })
   );
+
+  router.use('/pendencias', createPendenciaRoutes({
+    pendenciaController,
+    authenticate,
+    auditoriaService,
+  }));
 
   router.use(
     '/casos',
     createCasoRoutes({
       casoController: createCasoController(createCasoService({ pool, auditoriaService })),
-      authenticate: createAuthenticate({ jwtSecret, authService }),
+      pendenciaController,
+      auditoriaService,
+      authenticate,
     })
   );
 
   if (usuarioRepository && unidadeRepository) {
-    const authenticate = createAuthenticate({ jwtSecret, authService });
     const usuarioService = createUsuarioService({ usuarioRepository });
     const usuarioController = createUsuarioController(usuarioService, auditoriaService);
     const unidadeController = createUnidadeController(unidadeRepository, createUnidadeService(unidadeRepository));
