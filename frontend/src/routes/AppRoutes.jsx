@@ -4,6 +4,7 @@ import CasoDetalhes from "../pages/CasoDetalhes/CasoDetalhes";
 import Administracao from "../pages/Administracao/Administracao";
 import UsuarioForm from "../pages/Administracao/UsuarioForm";
 import Login from "../pages/Login/Login";
+import Pendencias from "../pages/Pendencias/Pendencias";
 import RequireAuth from "./RequireAuth";
 import { PERFIS } from "../utils/perfis";
 
@@ -37,7 +38,7 @@ export default function AppRoutes() {
           element={
             <RequireAuth>
               <AppLayout>
-                <Navigate to="/casos/VS-0251" replace />
+                <Pendencias />
               </AppLayout>
             </RequireAuth>
           }

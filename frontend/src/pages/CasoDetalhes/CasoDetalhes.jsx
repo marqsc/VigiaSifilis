@@ -7,6 +7,9 @@ import Tabs from '../../components/common/Tabs';
 import AlertBox from '../../components/common/AlertBox';
 import ModalRegistrarDose from '../../components/casos/ModalRegistrarDose';
 import ModalBuscaAtiva from '../../components/casos/ModalBuscaAtiva';
+import PendenciasDoCaso from '../../components/pendencias/PendenciasDoCaso';
+import { useAuth } from '../../context/AuthContext';
+import { PERFIS } from '../../utils/perfis';
 import {
   getCaso,
   listarDoses,
@@ -46,6 +49,7 @@ function dadosSeguimentoRegistrados(caso) {
 
 export default function CasoDetalhes() {
   const { id } = useParams();
+  const { usuario } = useAuth();
   const codigoCaso = id ? id.toUpperCase() : '';
   const [caso, setCaso] = useState(null);
   const [doses, setDoses] = useState([]);
@@ -192,6 +196,7 @@ export default function CasoDetalhes() {
     { id: 'doses', label: 'Doses' },
     { id: 'busca', label: 'Busca ativa' },
     { id: 'seguimento', label: 'Seguimento' },
+    { id: 'pendencias', label: 'Pendências' },
   ];
 
   return (
@@ -314,6 +319,15 @@ export default function CasoDetalhes() {
             </div>
             <div className="seguimento-actions-bar"><Button variant="primary" type="submit" disabled={salvando}><Save size={16} />{salvando ? 'Salvando...' : 'Salvar seguimento'}</Button></div>
           </form>
+        </Card>
+      )}
+
+      {activeTab === 'pendencias' && (
+        <Card padding="lg">
+          <PendenciasDoCaso
+            codigo={codigoCaso}
+            autorizado={[PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA].includes(usuario?.perfil)}
+          />
         </Card>
       )}
 

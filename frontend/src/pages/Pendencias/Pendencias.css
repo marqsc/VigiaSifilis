@@ -1,0 +1,26 @@
+.pendency-page {
+  display: grid;
+  gap: 24px;
+}
+
+.pendency-page__header span {
+  color: var(--color-primary-pink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.pendency-page__header h1 {
+  margin: 5px 0;
+  color: var(--color-text-title);
+  font-size: 2rem;
+}
+
+.pendency-page__header p {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.pendency-page__feedback {
+  margin-bottom: 18px;
+}

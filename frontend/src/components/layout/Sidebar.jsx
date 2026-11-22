@@ -8,6 +8,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { PERFIS } from '../../utils/perfis';
 import './Sidebar.css';
 
 export default function Sidebar() {
@@ -21,6 +22,10 @@ export default function Sidebar() {
       ? [{ to: '/administracao', label: 'Administração', icon: UserCog }]
       : []),
   ];
+  const visibleNavItems = navItems.filter((item) => (
+    item.to !== '/pendencias'
+    || [PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA].includes(usuario?.perfil)
+  ));
 
   const handleLogout = async () => {
     await logout();
@@ -40,7 +45,7 @@ export default function Sidebar() {
       </div>
 
       <nav className="sidebar__nav" aria-label="Navegação principal">
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink

@@ -1,8 +1,8 @@
 import './AlertBox.css';
 
-export default function AlertBox({ children, variant = 'warning', className = '' }) {
+export default function AlertBox({ children, variant = 'warning', className = '', ...props }) {
   return (
-    <div className={`alert-box alert-box--${variant} ${className}`}>
+    <div className={`alert-box alert-box--${variant} ${className}`} {...props}>
       {children}
     </div>
   );

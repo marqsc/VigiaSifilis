@@ -19,3 +19,15 @@
   color: #1E40AF;
   border: 1px solid #BFDBFE;
 }
+
+.alert-box--success {
+  background-color: var(--color-badge-green-bg);
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.alert-box--error {
+  background-color: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
