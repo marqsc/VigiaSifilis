@@ -1,6 +1,6 @@
-# SCRUM-67 — validação manual do frontend
+# SCRUM-75 — validação manual do frontend
 
-**Data:** 20/11/2026  
+**Data:** 20/11/2026
 **Ambiente:** frontend local, com respostas da API simuladas e sem dados clínicos reais.
 
 | Perfil | Ação “Registrar dose” | Modal | Histórico de doses |
