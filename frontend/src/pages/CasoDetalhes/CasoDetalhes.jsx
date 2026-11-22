@@ -8,6 +8,7 @@ import AlertBox from '../../components/common/AlertBox';
 import ModalRegistrarDose from '../../components/casos/ModalRegistrarDose';
 import ModalBuscaAtiva from '../../components/casos/ModalBuscaAtiva';
 import ModalRegistrarSeguimento from '../../components/casos/ModalRegistrarSeguimento';
+import { useAuth } from '../../context/AuthContext';
 import {
   getCaso,
   listarDoses,
@@ -15,6 +16,7 @@ import {
   registrarBuscaAtiva,
   salvarSeguimento,
 } from '../../services/casos';
+import { PERFIS } from '../../utils/perfis';
 import { RefreshCw } from 'lucide-react';
 import './CasoDetalhes.css';
 
@@ -40,7 +42,9 @@ function dadosSeguimentoRegistrados(caso) {
 
 export default function CasoDetalhes() {
   const { id } = useParams();
+  const { usuario } = useAuth();
   const codigoCaso = id ? id.toUpperCase() : '';
+  const podeRegistrarDose = [PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA].includes(usuario?.perfil);
   const [caso, setCaso] = useState(null);
   const [doses, setDoses] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -243,7 +247,7 @@ export default function CasoDetalhes() {
             <div><h2 className="section-title">Eventos de dose</h2><p className="section-subtitle">Registros apresentados conforme retornados pela API.</p></div>
             <div className="card-header-actions">
               <Button variant="outline" size="sm" onClick={carregarDoses} aria-label="Atualizar doses"><RefreshCw size={15} /></Button>
-              <Button variant="primary" onClick={() => setIsModalDoseOpen(true)}>Registrar dose</Button>
+              {podeRegistrarDose && <Button variant="primary" onClick={() => setIsModalDoseOpen(true)}>Registrar dose</Button>}
             </div>
           </div>
           {sucessoDose && <AlertBox variant="success" role="status">{sucessoDose}</AlertBox>}
@@ -307,7 +311,7 @@ export default function CasoDetalhes() {
         </Card>
       )}
 
-      <ModalRegistrarDose isOpen={isModalDoseOpen} onClose={() => setIsModalDoseOpen(false)} onSalvarDose={handleSalvarDose} salvando={salvando} />
+      {podeRegistrarDose && <ModalRegistrarDose isOpen={isModalDoseOpen} onClose={() => setIsModalDoseOpen(false)} onSalvarDose={handleSalvarDose} salvando={salvando} />}
       <ModalBuscaAtiva isOpen={isModalBuscaOpen} onClose={() => setIsModalBuscaOpen(false)} onSalvarBuscaAtiva={handleSalvarBuscaAtiva} salvando={salvando} />
       <ModalRegistrarSeguimento
         isOpen={isModalSeguimentoOpen}
