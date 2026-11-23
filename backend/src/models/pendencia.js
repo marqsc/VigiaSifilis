@@ -1,21 +1,24 @@
-function mapPendencia(row) {
+function mapPendencia(row, { includeCaso = false } = {}) {
   if (!row) return null;
-  return {
-    id: row.id,
-    caso: { codigo: row.casoCodigo },
+  const mapped = {
+    id: Number(row.id),
     categoria: row.categoria,
     descricao: row.descricao,
-    dataRegistro: row.dataRegistro,
-    responsavel: row.responsavelId ? { id: row.responsavelId, nome: row.responsavelNome } : null,
     situacao: row.situacao,
-    resolucao: row.justificativaResolucao ? {
-      data: row.dataResolucao,
-      responsavel: row.resolucaoResponsavelId
-        ? { id: row.resolucaoResponsavelId, nome: row.resolucaoResponsavelNome }
-        : null,
-      justificativa: row.justificativaResolucao,
-    } : null,
+    criadoEm: row.criadoEm,
+    criadoPor: row.criadoPorId
+      ? { id: Number(row.criadoPorId), nome: row.criadoPorNome }
+      : null,
+    resolvidoEm: row.resolvidoEm || null,
+    resolvidoPor: row.resolvidoPorId
+      ? { id: Number(row.resolvidoPorId), nome: row.resolvidoPorNome }
+      : null,
+    evidenciaResolucao: row.evidenciaResolucao || null,
   };
+  if (includeCaso && row.casoCodigo) {
+    mapped.caso = { codigo: row.casoCodigo };
+  }
+  return mapped;
 }
 
 module.exports = { mapPendencia };

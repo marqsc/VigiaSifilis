@@ -3,7 +3,8 @@ const { ValidationError, NotFoundError, ConflictError } = require('../errors');
 const { EVENTOS } = require('./auditoriaService');
 
 const MAX_CATEGORIA = 60;
-const MAX_TEXTO = 2000;
+const MIN_TEXTO = 3;
+const MAX_TEXTO = 500;
 const SITUACOES = ['ABERTA', 'RESOLVIDA'];
 
 function validarObjeto(input, allowed, mensagem) {
@@ -13,12 +14,17 @@ function validarObjeto(input, allowed, mensagem) {
   }
 }
 
-function validarTexto(value, max, field, campos) {
-  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
-    campos[field] = `Informe um texto de 1 a ${max} caracteres.`;
+function validarTexto(value, min, max, field, campos) {
+  if (typeof value !== 'string') {
+    campos[field] = `Informe um texto de ${min} a ${max} caracteres.`;
     return null;
   }
-  return value.trim();
+  const trimmed = value.trim();
+  if (trimmed.length < min || trimmed.length > max) {
+    campos[field] = `Informe um texto de ${min} a ${max} caracteres.`;
+    return null;
+  }
+  return trimmed;
 }
 
 function parseFiltro(input = {}) {
@@ -57,8 +63,8 @@ function createPendenciaService({ pool, auditoriaService }) {
     async criar(codigo, input, usuarioId, request) {
       validarObjeto(input, ['categoria', 'descricao'], 'Dados da pendência inválidos.');
       const campos = {};
-      const categoria = validarTexto(input.categoria, MAX_CATEGORIA, 'categoria', campos);
-      const descricao = validarTexto(input.descricao, MAX_TEXTO, 'descricao', campos);
+      const categoria = validarTexto(input.categoria, 1, MAX_CATEGORIA, 'categoria', campos);
+      const descricao = validarTexto(input.descricao, MIN_TEXTO, MAX_TEXTO, 'descricao', campos);
       if (Object.keys(campos).length) throw new ValidationError('Dados da pendência inválidos.', campos);
 
       const caso = await validarCaso(codigo);
@@ -66,27 +72,28 @@ function createPendenciaService({ pool, auditoriaService }) {
         casoId: caso.id,
         categoria,
         descricao,
-        responsavelId: usuarioId,
+        criadoPorId: usuarioId,
       });
       await auditar({
         usuarioId,
         entidadeId: pendencia.id,
-        acao: EVENTOS.PENDENCY_CREATED,
-        detalhes: { casoId: caso.id },
+        acao: EVENTOS.PENDENCIA_CRIADA,
+        detalhes: { casoId: caso.id, casoCodigo: caso.codigo, pendenciaId: pendencia.id },
         request,
       });
       return pendencia;
     },
 
-    async listarPorCaso(codigo, usuarioId, request) {
+    async listarPorCaso(codigo, query = {}, usuarioId, request) {
+      const allowed = ['situacao'];
+      if (query && Object.keys(query).some((key) => !allowed.includes(key))) {
+        throw new ValidationError('Parâmetros de consulta inválidos.');
+      }
+      if (query?.situacao !== undefined && !SITUACOES.includes(query.situacao)) {
+        throw new ValidationError('Parâmetros de consulta inválidos.');
+      }
       const caso = await validarCaso(codigo);
-      const pendencias = await repository.listByCase(caso.id);
-      await auditar({
-        usuarioId,
-        acao: EVENTOS.PENDENCY_LISTED,
-        detalhes: { casoId: caso.id },
-        request,
-      });
+      const pendencias = await repository.listByCase(caso.id, { situacao: query?.situacao });
       return pendencias;
     },
 
@@ -94,29 +101,34 @@ function createPendenciaService({ pool, auditoriaService }) {
       const filtro = parseFiltro(input);
       if (!filtro) throw new ValidationError('Parâmetros de consulta inválidos.');
       const pendencias = await repository.list(filtro);
-      await auditar({
-        usuarioId,
-        acao: EVENTOS.PENDENCY_LISTED,
-        detalhes: { situacao: filtro.situacao || null },
-        request,
-      });
       return pendencias;
     },
 
-    async resolver(id, input, usuarioId, request) {
-      validarObjeto(input, ['justificativa'], 'Dados da resolução inválidos.');
+    async resolver(codigo, id, input, usuarioId, request) {
+      validarObjeto(input, ['evidenciaResolucao'], 'Dados da resolução inválidos.');
       const campos = {};
-      const justificativa = validarTexto(input.justificativa, MAX_TEXTO, 'justificativa', campos);
+      const evidenciaResolucao = validarTexto(input.evidenciaResolucao, MIN_TEXTO, MAX_TEXTO, 'evidenciaResolucao', campos);
       if (Object.keys(campos).length) throw new ValidationError('Dados da resolução inválidos.', campos);
 
-      const resultado = await repository.resolve({ id, responsavelId: usuarioId, justificativa });
+      const caso = await validarCaso(codigo);
+      const pendenciaExistente = await repository.findByCasoIdAndId(caso.id, id);
+      if (!pendenciaExistente) throw new NotFoundError('Pendência não encontrada.');
+      if (pendenciaExistente.situacao !== 'ABERTA') throw new ConflictError('Pendência já resolvida.');
+
+      const resultado = await repository.resolve({
+        casoId: caso.id,
+        id,
+        resolvidoPorId: usuarioId,
+        evidenciaResolucao,
+      });
       if (!resultado.pendencia) throw new NotFoundError('Pendência não encontrada.');
       if (!resultado.alterada) throw new ConflictError('Pendência já resolvida.');
+
       await auditar({
         usuarioId,
         entidadeId: id,
-        acao: EVENTOS.PENDENCY_RESOLVED,
-        detalhes: { casoCodigo: resultado.pendencia.caso.codigo },
+        acao: EVENTOS.PENDENCIA_RESOLVIDA,
+        detalhes: { casoId: caso.id, casoCodigo: caso.codigo, pendenciaId: id },
         request,
       });
       return resultado.pendencia;
@@ -124,4 +136,11 @@ function createPendenciaService({ pool, auditoriaService }) {
   };
 }
 
-module.exports = { createPendenciaService, MAX_CATEGORIA, MAX_TEXTO, SITUACOES, parseFiltro };
+module.exports = {
+  createPendenciaService,
+  MAX_CATEGORIA,
+  MIN_TEXTO,
+  MAX_TEXTO,
+  SITUACOES,
+  parseFiltro,
+};

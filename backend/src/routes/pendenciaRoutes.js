@@ -5,7 +5,6 @@ function createPendenciaRoutes({ pendenciaController, authenticate, auditoriaSer
   const router = express.Router();
   router.use(authenticate, createAuthorizePendencias(auditoriaService));
   router.get('/', pendenciaController.listarFila);
-  router.patch('/:pendenciaId/resolucao', pendenciaController.resolver);
   return router;
 }
 

@@ -12,6 +12,7 @@ function createCasoRoutes({ casoController, authenticate, pendenciaController, a
     const authorizePendencias = createAuthorizePendencias(auditoriaService);
     router.get('/:codigo/pendencias', authenticate, authorizePendencias, pendenciaController.listarPorCaso);
     router.post('/:codigo/pendencias', authenticate, authorizePendencias, pendenciaController.criar);
+    router.patch('/:codigo/pendencias/:pendenciaId/resolver', authenticate, authorizePendencias, pendenciaController.resolver);
   }
   router.use(authenticate, authorize(...CASE_PROFILES));
   router.get('/', casoController.listar);

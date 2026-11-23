@@ -1,7 +1,7 @@
 # Contrato operacional de pendências — SCRUM-79
 
 **Status:** aprovado para implementação na Sprint 6.
-**Data:** 18/11/2026.
+**Data:** 18/11/2026 (atualizado em 23/11/2026 com extensão SCRUM-74).
 **Escopo:** pendências operacionais vinculadas a um caso. Este contrato não
 define protocolo clínico, prazo automático, alerta ou conduta assistencial.
 
@@ -14,7 +14,8 @@ preservando a rastreabilidade do que foi informado e de quem realizou a ação.
 
 | Operação | Administrador | Vigilância Epidemiológica | Profissional da Unidade |
 | --- | --- | --- | --- |
-| Consultar pendências | Sim | Sim | Não |
+| Consultar pendências do caso | Sim | Sim | Não |
+| Consultar fila geral de pendências | Sim | Sim | Não |
 | Criar pendência | Sim | Sim | Não |
 | Resolver pendência | Sim | Sim | Não |
 
@@ -35,11 +36,11 @@ e não gera alerta clínico.
 
 ## Contrato HTTP
 
-### Consultar pendências
+### Consultar pendências de um caso
 
 `GET /api/casos/:codigo/pendencias`
 
-Filtro opcional: `?situacao=ABERTA`.
+Filtro opcional: `?situacao=ABERTA` (ou `?situacao=RESOLVIDA`).
 
 Retorna `200 OK`, inclusive quando não houver registros.
 
@@ -48,6 +49,36 @@ Retorna `200 OK`, inclusive quando não houver registros.
   "pendencias": [
     {
       "id": 1,
+      "categoria": "DOCUMENTACAO",
+      "descricao": "Aguardando confirmação de informação operacional.",
+      "situacao": "ABERTA",
+      "criadoEm": "2026-11-18T10:00:00.000Z",
+      "criadoPor": { "id": 5, "nome": "Usuário autorizado" },
+      "resolvidoEm": null,
+      "resolvidoPor": null,
+      "evidenciaResolucao": null
+    }
+  ]
+}
+```
+
+### Consultar fila geral de pendências (extensão SCRUM-74)
+
+`GET /api/pendencias`
+
+Filtros opcionais via query parameters:
+- `situacao`: `ABERTA` ou `RESOLVIDA` (opcional).
+- `limite`: inteiro entre 1 e 100 (padrão: 50).
+- `offset`: inteiro maior ou igual a 0 (padrão: 0).
+
+Retorna `200 OK` com a lista paginada de pendências de todos os casos aos quais o perfil tem acesso, ordenadas de forma decrescente pela data de criação.
+
+```json
+{
+  "pendencias": [
+    {
+      "id": 1,
+      "caso": { "codigo": "VS-2026-0001" },
       "categoria": "DOCUMENTACAO",
       "descricao": "Aguardando confirmação de informação operacional.",
       "situacao": "ABERTA",
@@ -79,11 +110,29 @@ Retorna `200 OK`, inclusive quando não houver registros.
 | `situacao` | Definida pela API como `ABERTA`. |
 | `criadoPor` e `criadoEm` | Definidos pela API. |
 
-Retorna `201 Created` com a pendência criada.
+Retorna `201 Created` com a pendência criada:
+
+```json
+{
+  "pendencia": {
+    "id": 1,
+    "categoria": "DOCUMENTACAO",
+    "descricao": "Aguardando confirmação de informação operacional.",
+    "situacao": "ABERTA",
+    "criadoEm": "2026-11-18T10:00:00.000Z",
+    "criadoPor": { "id": 5, "nome": "Usuário autorizado" },
+    "resolvidoEm": null,
+    "resolvidoPor": null,
+    "evidenciaResolucao": null
+  }
+}
+```
 
 ### Resolver pendência
 
 `PATCH /api/casos/:codigo/pendencias/:pendenciaId/resolver`
+
+A pendência obrigatoriamente deve pertencer ao caso indicado por `:codigo`.
 
 ```json
 {
@@ -97,7 +146,23 @@ Retorna `201 Created` com a pendência criada.
 | `situacao` | Alterada pela API para `RESOLVIDA`. |
 | `resolvidoPor` e `resolvidoEm` | Definidos pela API. |
 
-Retorna `200 OK` com a pendência resolvida.
+Retorna `200 OK` com a pendência resolvida:
+
+```json
+{
+  "pendencia": {
+    "id": 1,
+    "categoria": "DOCUMENTACAO",
+    "descricao": "Aguardando confirmação de informação operacional.",
+    "situacao": "RESOLVIDA",
+    "criadoEm": "2026-11-18T10:00:00.000Z",
+    "criadoPor": { "id": 5, "nome": "Usuário autorizado" },
+    "resolvidoEm": "2026-11-18T11:00:00.000Z",
+    "resolvidoPor": { "id": 5, "nome": "Usuário autorizado" },
+    "evidenciaResolucao": "Informação conferida manualmente na fonte operacional."
+  }
+}
+```
 
 ## Erros
 
@@ -106,7 +171,7 @@ Retorna `200 OK` com a pendência resolvida.
 | Corpo, filtro ou campo inválido | `400 Bad Request` |
 | Token ausente, inválido ou expirado | `401 Unauthorized` |
 | Perfil sem permissão | `403 Forbidden` |
-| Caso ou pendência inexistente | `404 Not Found` |
+| Caso ou pendência inexistente (ou pendência não pertencente ao caso) | `404 Not Found` |
 | Tentativa de resolver pendência já resolvida | `409 Conflict` |
 
 As respostas não devem expor SQL, detalhes internos, dados clínicos ou dados
