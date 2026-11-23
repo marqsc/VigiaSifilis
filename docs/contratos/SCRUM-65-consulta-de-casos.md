@@ -14,7 +14,7 @@ O cabeçalho `Authorization: Bearer <token>` é obrigatório.
 | --- | --- |
 | `ADMINISTRADOR` | Permitido |
 | `VIGILANCIA_EPIDEMIOLOGICA` | Permitido |
-| `PROFISSIONAL_UNIDADE` | Permitido, conforme a regra atual do módulo; mantido até decisão formal do Tech Lead |
+| `PROFISSIONAL_UNIDADE` | Permitido para consulta, sem recorte por unidade na implementação atual; ver decisão SCRUM-78 |
 | Sem token ou token inválido | `401 Unauthorized` |
 | Perfil fora da regra atual | `403 Forbidden` |
 
@@ -63,3 +63,7 @@ A lista não retorna CPF, contato, identificadores internos, dados clínicos, ex
 | Perfil não autorizado | `403` |
 
 Nenhuma mensagem de erro da consulta inclui detalhes internos, SQL ou dados da paciente.
+
+## Referência de acesso
+
+A matriz consolidada, incluindo a restrição de escrita de doses e as lacunas de escopo territorial, está em [SCRUM-78 — Matriz de acesso do módulo de casos](SCRUM-78-matriz-de-acesso-casos.md).

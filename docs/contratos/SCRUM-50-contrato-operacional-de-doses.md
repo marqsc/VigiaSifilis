@@ -20,6 +20,10 @@ mantendo histórico sem sobrescrever registros anteriores.
 Todas as operações exigem autenticação. A API aplica as restrições de acesso;
 a interface apenas reflete essa permissão.
 
+Na implementação atual, a consulta ainda não possui recorte por unidade de
+saúde. A decisão consolidada sobre acesso ao módulo de casos está em
+[SCRUM-78 — Matriz de acesso do módulo de casos](SCRUM-78-matriz-de-acesso-casos.md).
+
 ## Estados e evidências mínimas
 
 Cada registro é um evento independente, com uma única situação operacional:

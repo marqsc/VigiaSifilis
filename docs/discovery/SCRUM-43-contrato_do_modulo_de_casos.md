@@ -2,22 +2,26 @@
 
 **Projeto:** VigiaSifilis
 
-**Versão:** 1.1
+**Versão:** 1.2
 
-**Data:** 18/10/2026
+**Data:** 16/11/2026
 
 
 ## Objetivo
 
 Definir endpoints, campos, respostas, erros e permissões do módulo de casos. O cadastro cria a gestante (paciente) e o caso de gestação numa única operação transacional.
 
-## Permissoes
+## Vigência e permissões
 
-| Perfil | Acesso ao módulo de casos |
-| --- | --- |
-| Administrador | Acesso total (todas as unidades) |
-| Vigilância Epidemiológica | Acesso total (todas as unidades) |
-| Profissional de Unidade de Saúde | Sem acesso nesta versão |
+Esta seção é harmonizada pela [matriz de acesso da SCRUM-78](../contratos/SCRUM-78-matriz-de-acesso-casos.md), que substitui a regra anterior de ausência total de acesso do profissional ao módulo.
+
+| Perfil | Consultar casos | Consultar doses | Registrar dose |
+| --- | --- | --- | --- |
+| Administrador | Permitido | Permitido | Permitido |
+| Vigilância Epidemiológica | Permitido | Permitido | Permitido |
+| Profissional de Unidade de Saúde | Permitido, sem recorte por unidade na implementação atual | Permitido | Negado (`403`) |
+
+O comportamento atual de cadastro/atualização de casos, busca ativa e seguimento pelo profissional não representa política definitiva; permanece como **DECISION_REQUIRED** na SCRUM-78. Nenhuma funcionalidade nova deve reutilizar essa permissão sem contrato específico.
 
 ## Endpoints
 
@@ -52,3 +56,5 @@ Definir endpoints, campos, respostas, erros e permissões do módulo de casos. O
 - Confirmar os status possíveis do caso e as transições válidas.
 - Confirmar se dados ausentes do banco, como bairro, data de nascimento e unidade notificadora, entram em uma próxima migration.
 - Confirmar se o acesso do Administrador aos casos continua depois do MVP.
+- Definir o vínculo de cada caso com uma unidade e o recorte de leitura por unidade.
+- Definir a política final de escrita de casos, busca ativa e seguimento pelo Profissional de Unidade.
