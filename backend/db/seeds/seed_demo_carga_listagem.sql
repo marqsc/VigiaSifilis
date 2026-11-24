@@ -1,11 +1,15 @@
--- =====================================================================
--- seed_demo_carga_listagem.sql | SCRUM-76 - Massa ficticia de carga (60 casos)
--- =====================================================================
--- Complementa seed_demo.sql para totalizar >= 65 casos ficticios e validar
--- listagem, paginacao e pesquisa (CC-11, CC-17 e CC-18 da SCRUM-67).
--- Use somente em ambiente local de desenvolvimento/QA, nunca em producao.
--- Nao contem dados pessoais reais, credenciais ou hashes.
--- =====================================================================
+-- ============================================================================
+-- seed_demo_carga_listagem.sql | SCRUM-76 - Massa fictícia de carga (60 casos)
+-- ============================================================================
+-- ATENÇÃO: Este script NÃO é idempotente. Reaplicá-lo sem limpeza prévia
+-- falhará por violação de identificadores únicos (CPF e código do caso).
+--
+-- Sequência obrigatória para execução reproduzível em ambiente local:
+--   1. Executar backend/db/seeds/cleanup_demo.sql (para reiniciar a massa local)
+--   2. Executar backend/db/seeds/seed_demo.sql (5 casos base: DEMO-0001..0005)
+--   3. Executar backend/db/seeds/seed_demo_carga_listagem.sql (60 casos: DEMO-1001..1060)
+-- ============================================================================
+
 
 -- 1. Pacientes ficticios (Carga 001 a Carga 060)
 INSERT INTO pacientes (nome, cpf, contato) VALUES
