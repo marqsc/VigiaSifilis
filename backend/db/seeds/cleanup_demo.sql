@@ -48,5 +48,7 @@ SET SQL_SAFE_UPDATES = 1;
 -- Conferencia: todas as colunas devem retornar 0.
 SELECT
   (SELECT COUNT(*) FROM casos WHERE codigo LIKE 'DEMO-%') AS casos_demo,
-  (SELECT COUNT(*) FROM pacientes WHERE cpf IN ('00000000191', '00000000272', '00000000353', '00000000434')) AS pacientes_demo,
+  (SELECT COUNT(*) FROM pacientes
+   WHERE cpf IN ('00000000191', '00000000272', '00000000353', '00000000434')
+      OR cpf BETWEEN '90000001001' AND '90000001060') AS pacientes_demo,
   (SELECT COUNT(*) FROM unidades_saude WHERE cnes LIKE 'DEMO%') AS unidades_demo;

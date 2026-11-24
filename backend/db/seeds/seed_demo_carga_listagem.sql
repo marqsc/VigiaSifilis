@@ -1,0 +1,147 @@
+-- ============================================================================
+-- seed_demo_carga_listagem.sql | SCRUM-76 - Massa fictícia de carga (60 casos)
+-- ============================================================================
+-- ATENÇÃO: Este script NÃO é idempotente. Reaplicá-lo sem limpeza prévia
+-- falhará por violação de identificadores únicos (CPF e código do caso).
+--
+-- Sequência obrigatória para execução reproduzível em ambiente local:
+--   1. Executar backend/db/seeds/cleanup_demo.sql (para reiniciar a massa local)
+--   2. Executar backend/db/seeds/seed_demo.sql (5 casos base: DEMO-0001..0005)
+--   3. Executar backend/db/seeds/seed_demo_carga_listagem.sql (60 casos: DEMO-1001..1060)
+-- ============================================================================
+
+
+-- 1. Pacientes ficticios (Carga 001 a Carga 060)
+INSERT INTO pacientes (nome, cpf, contato) VALUES
+  ('Paciente Carga 001', '90000001001', NULL),
+  ('Paciente Carga 002', '90000001002', NULL),
+  ('Paciente Carga 003', '90000001003', NULL),
+  ('Paciente Carga 004', '90000001004', NULL),
+  ('Paciente Carga 005', '90000001005', NULL),
+  ('Paciente Carga 006', '90000001006', NULL),
+  ('Paciente Carga 007', '90000001007', NULL),
+  ('Paciente Carga 008', '90000001008', NULL),
+  ('Paciente Carga 009', '90000001009', NULL),
+  ('Paciente Carga 010', '90000001010', NULL),
+  ('Paciente Carga 011', '90000001011', NULL),
+  ('Paciente Carga 012', '90000001012', NULL),
+  ('Paciente Carga 013', '90000001013', NULL),
+  ('Paciente Carga 014', '90000001014', NULL),
+  ('Paciente Carga 015', '90000001015', NULL),
+  ('Paciente Carga 016', '90000001016', NULL),
+  ('Paciente Carga 017', '90000001017', NULL),
+  ('Paciente Carga 018', '90000001018', NULL),
+  ('Paciente Carga 019', '90000001019', NULL),
+  ('Paciente Carga 020', '90000001020', NULL),
+  ('Paciente Carga 021', '90000001021', NULL),
+  ('Paciente Carga 022', '90000001022', NULL),
+  ('Paciente Carga 023', '90000001023', NULL),
+  ('Paciente Carga 024', '90000001024', NULL),
+  ('Paciente Carga 025', '90000001025', NULL),
+  ('Paciente Carga 026', '90000001026', NULL),
+  ('Paciente Carga 027', '90000001027', NULL),
+  ('Paciente Carga 028', '90000001028', NULL),
+  ('Paciente Carga 029', '90000001029', NULL),
+  ('Paciente Carga 030', '90000001030', NULL),
+  ('Paciente Carga 031', '90000001031', NULL),
+  ('Paciente Carga 032', '90000001032', NULL),
+  ('Paciente Carga 033', '90000001033', NULL),
+  ('Paciente Carga 034', '90000001034', NULL),
+  ('Paciente Carga 035', '90000001035', NULL),
+  ('Paciente Carga 036', '90000001036', NULL),
+  ('Paciente Carga 037', '90000001037', NULL),
+  ('Paciente Carga 038', '90000001038', NULL),
+  ('Paciente Carga 039', '90000001039', NULL),
+  ('Paciente Carga 040', '90000001040', NULL),
+  ('Paciente Carga 041', '90000001041', NULL),
+  ('Paciente Carga 042', '90000001042', NULL),
+  ('Paciente Carga 043', '90000001043', NULL),
+  ('Paciente Carga 044', '90000001044', NULL),
+  ('Paciente Carga 045', '90000001045', NULL),
+  ('Paciente Carga 046', '90000001046', NULL),
+  ('Paciente Carga 047', '90000001047', NULL),
+  ('Paciente Carga 048', '90000001048', NULL),
+  ('Paciente Carga 049', '90000001049', NULL),
+  ('Paciente Carga 050', '90000001050', NULL),
+  ('Paciente Carga 051', '90000001051', NULL),
+  ('Paciente Carga 052', '90000001052', NULL),
+  ('Paciente Carga 053', '90000001053', NULL),
+  ('Paciente Carga 054', '90000001054', NULL),
+  ('Paciente Carga 055', '90000001055', NULL),
+  ('Paciente Carga 056', '90000001056', NULL),
+  ('Paciente Carga 057', '90000001057', NULL),
+  ('Paciente Carga 058', '90000001058', NULL),
+  ('Paciente Carga 059', '90000001059', NULL),
+  ('Paciente Carga 060', '90000001060', NULL);
+
+-- 2. Casos ficticios (DEMO-1001 a DEMO-1060)
+INSERT INTO casos (codigo, paciente_id, semanas_gestacionais) VALUES
+  ('DEMO-1001', (SELECT id FROM pacientes WHERE cpf = '90000001001'), NULL),
+  ('DEMO-1002', (SELECT id FROM pacientes WHERE cpf = '90000001002'), NULL),
+  ('DEMO-1003', (SELECT id FROM pacientes WHERE cpf = '90000001003'), NULL),
+  ('DEMO-1004', (SELECT id FROM pacientes WHERE cpf = '90000001004'), NULL),
+  ('DEMO-1005', (SELECT id FROM pacientes WHERE cpf = '90000001005'), NULL),
+  ('DEMO-1006', (SELECT id FROM pacientes WHERE cpf = '90000001006'), NULL),
+  ('DEMO-1007', (SELECT id FROM pacientes WHERE cpf = '90000001007'), NULL),
+  ('DEMO-1008', (SELECT id FROM pacientes WHERE cpf = '90000001008'), NULL),
+  ('DEMO-1009', (SELECT id FROM pacientes WHERE cpf = '90000001009'), NULL),
+  ('DEMO-1010', (SELECT id FROM pacientes WHERE cpf = '90000001010'), NULL),
+  ('DEMO-1011', (SELECT id FROM pacientes WHERE cpf = '90000001011'), NULL),
+  ('DEMO-1012', (SELECT id FROM pacientes WHERE cpf = '90000001012'), NULL),
+  ('DEMO-1013', (SELECT id FROM pacientes WHERE cpf = '90000001013'), NULL),
+  ('DEMO-1014', (SELECT id FROM pacientes WHERE cpf = '90000001014'), NULL),
+  ('DEMO-1015', (SELECT id FROM pacientes WHERE cpf = '90000001015'), NULL),
+  ('DEMO-1016', (SELECT id FROM pacientes WHERE cpf = '90000001016'), NULL),
+  ('DEMO-1017', (SELECT id FROM pacientes WHERE cpf = '90000001017'), NULL),
+  ('DEMO-1018', (SELECT id FROM pacientes WHERE cpf = '90000001018'), NULL),
+  ('DEMO-1019', (SELECT id FROM pacientes WHERE cpf = '90000001019'), NULL),
+  ('DEMO-1020', (SELECT id FROM pacientes WHERE cpf = '90000001020'), NULL),
+  ('DEMO-1021', (SELECT id FROM pacientes WHERE cpf = '90000001021'), NULL),
+  ('DEMO-1022', (SELECT id FROM pacientes WHERE cpf = '90000001022'), NULL),
+  ('DEMO-1023', (SELECT id FROM pacientes WHERE cpf = '90000001023'), NULL),
+  ('DEMO-1024', (SELECT id FROM pacientes WHERE cpf = '90000001024'), NULL),
+  ('DEMO-1025', (SELECT id FROM pacientes WHERE cpf = '90000001025'), NULL),
+  ('DEMO-1026', (SELECT id FROM pacientes WHERE cpf = '90000001026'), NULL),
+  ('DEMO-1027', (SELECT id FROM pacientes WHERE cpf = '90000001027'), NULL),
+  ('DEMO-1028', (SELECT id FROM pacientes WHERE cpf = '90000001028'), NULL),
+  ('DEMO-1029', (SELECT id FROM pacientes WHERE cpf = '90000001029'), NULL),
+  ('DEMO-1030', (SELECT id FROM pacientes WHERE cpf = '90000001030'), NULL),
+  ('DEMO-1031', (SELECT id FROM pacientes WHERE cpf = '90000001031'), NULL),
+  ('DEMO-1032', (SELECT id FROM pacientes WHERE cpf = '90000001032'), NULL),
+  ('DEMO-1033', (SELECT id FROM pacientes WHERE cpf = '90000001033'), NULL),
+  ('DEMO-1034', (SELECT id FROM pacientes WHERE cpf = '90000001034'), NULL),
+  ('DEMO-1035', (SELECT id FROM pacientes WHERE cpf = '90000001035'), NULL),
+  ('DEMO-1036', (SELECT id FROM pacientes WHERE cpf = '90000001036'), NULL),
+  ('DEMO-1037', (SELECT id FROM pacientes WHERE cpf = '90000001037'), NULL),
+  ('DEMO-1038', (SELECT id FROM pacientes WHERE cpf = '90000001038'), NULL),
+  ('DEMO-1039', (SELECT id FROM pacientes WHERE cpf = '90000001039'), NULL),
+  ('DEMO-1040', (SELECT id FROM pacientes WHERE cpf = '90000001040'), NULL),
+  ('DEMO-1041', (SELECT id FROM pacientes WHERE cpf = '90000001041'), NULL),
+  ('DEMO-1042', (SELECT id FROM pacientes WHERE cpf = '90000001042'), NULL),
+  ('DEMO-1043', (SELECT id FROM pacientes WHERE cpf = '90000001043'), NULL),
+  ('DEMO-1044', (SELECT id FROM pacientes WHERE cpf = '90000001044'), NULL),
+  ('DEMO-1045', (SELECT id FROM pacientes WHERE cpf = '90000001045'), NULL),
+  ('DEMO-1046', (SELECT id FROM pacientes WHERE cpf = '90000001046'), NULL),
+  ('DEMO-1047', (SELECT id FROM pacientes WHERE cpf = '90000001047'), NULL),
+  ('DEMO-1048', (SELECT id FROM pacientes WHERE cpf = '90000001048'), NULL),
+  ('DEMO-1049', (SELECT id FROM pacientes WHERE cpf = '90000001049'), NULL),
+  ('DEMO-1050', (SELECT id FROM pacientes WHERE cpf = '90000001050'), NULL),
+  ('DEMO-1051', (SELECT id FROM pacientes WHERE cpf = '90000001051'), NULL),
+  ('DEMO-1052', (SELECT id FROM pacientes WHERE cpf = '90000001052'), NULL),
+  ('DEMO-1053', (SELECT id FROM pacientes WHERE cpf = '90000001053'), NULL),
+  ('DEMO-1054', (SELECT id FROM pacientes WHERE cpf = '90000001054'), NULL),
+  ('DEMO-1055', (SELECT id FROM pacientes WHERE cpf = '90000001055'), NULL),
+  ('DEMO-1056', (SELECT id FROM pacientes WHERE cpf = '90000001056'), NULL),
+  ('DEMO-1057', (SELECT id FROM pacientes WHERE cpf = '90000001057'), NULL),
+  ('DEMO-1058', (SELECT id FROM pacientes WHERE cpf = '90000001058'), NULL),
+  ('DEMO-1059', (SELECT id FROM pacientes WHERE cpf = '90000001059'), NULL),
+  ('DEMO-1060', (SELECT id FROM pacientes WHERE cpf = '90000001060'), NULL);
+
+-- 3. Acompanhamentos vazios correspondentes aos casos de carga
+INSERT INTO acompanhamentos (caso_id)
+SELECT id FROM casos WHERE codigo BETWEEN 'DEMO-1001' AND 'DEMO-1060';
+
+-- 4. Conferencia rapida
+SELECT
+  (SELECT COUNT(*) FROM casos WHERE codigo BETWEEN 'DEMO-1001' AND 'DEMO-1060') AS casos_carga_esperado_60,
+  (SELECT COUNT(*) FROM casos) AS total_casos_no_banco_min_65;
