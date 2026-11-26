@@ -8,13 +8,16 @@ import {
   LogOut,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { podeAcessarPendencias } from '../../utils/perfis';
 import './Sidebar.css';
 
 export default function Sidebar() {
   const { usuario, logout } = useAuth();
   const navigate = useNavigate();
   const navItems = [
-    { to: '/pendencias', label: 'Pendências', icon: LayoutGrid },
+    ...(podeAcessarPendencias(usuario?.perfil)
+      ? [{ to: '/pendencias', label: 'Pendências', icon: LayoutGrid }]
+      : []),
     { to: '/casos', label: 'Casos', icon: Users },
     { to: '/novo-caso', label: 'Novo caso', icon: PlusCircle },
     ...(usuario?.perfil === 'ADMINISTRADOR'

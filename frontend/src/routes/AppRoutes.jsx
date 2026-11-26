@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import Pendencias from "../components/pendencias/Pendencias";
 import AppLayout from "../components/layout/AppLayout";
 import CasosLista from "../pages/CasosLista/CasosLista";
 import CasoDetalhes from "../pages/CasoDetalhes/CasoDetalhes";
@@ -42,7 +43,7 @@ export default function AppRoutes() {
           element={
             <RequireAuth>
               <AppLayout>
-                <Navigate to="/casos" replace />
+                <Pendencias />
               </AppLayout>
             </RequireAuth>
           }

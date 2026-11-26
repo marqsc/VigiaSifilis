@@ -1,0 +1,85 @@
+.pendencias,
+.pendencias-form,
+.pendencias-registro {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.pendencias h1,
+.pendencias h2,
+.pendencias h3,
+.pendencias p,
+.pendencias dd {
+  margin: 0;
+}
+
+.pendencias-registro-header,
+.pendencias-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.pendencias-actions {
+  justify-content: flex-end;
+}
+
+.pendencias-registro {
+  justify-items: start;
+  padding: 1rem;
+  border: 1px solid #dbe3ea;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.pendencias-registro-header,
+.pendencias-meta {
+  width: 100%;
+}
+
+.pendencias-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: .75rem;
+  margin: 0;
+}
+
+.pendencias-meta dt {
+  font-weight: 600;
+}
+
+.pendencias-evidencia {
+  grid-column: 1 / -1;
+}
+
+.pendencias-texto {
+  white-space: pre-wrap;
+}
+
+.pendencias-form label {
+  display: grid;
+  gap: .35rem;
+}
+
+.pendencias-form-categoria {
+  display: grid;
+  gap: .75rem;
+}
+
+.pendencias-form input,
+.pendencias-form select,
+.pendencias-form textarea {
+  width: 100%;
+  padding: .65rem;
+  border: 1px solid #8798a9;
+  border-radius: .4rem;
+  background-color: #fff;
+  font: inherit;
+}
+
+.pendencias-form textarea {
+  resize: vertical;
+}
