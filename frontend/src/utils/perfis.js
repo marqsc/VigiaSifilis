@@ -9,3 +9,7 @@ export const PERFIL_LABEL = {
   VIGILANCIA_EPIDEMIOLOGICA: 'Vigilância Epidemiológica',
   PROFISSIONAL_UNIDADE: 'Profissional de Unidade',
 }
+
+export function podeAcessarPendencias(perfil) {
+  return perfil === PERFIS.ADMINISTRADOR || perfil === PERFIS.VIGILANCIA;
+}

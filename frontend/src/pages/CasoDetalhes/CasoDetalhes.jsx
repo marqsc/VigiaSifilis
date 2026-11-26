@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import Card from '../../components/common/Card';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
+import Pendencias from '../../components/pendencias/Pendencias';
 import Tabs from '../../components/common/Tabs';
 import AlertBox from '../../components/common/AlertBox';
 import ModalRegistrarDose from '../../components/casos/ModalRegistrarDose';
@@ -188,6 +189,7 @@ export default function CasoDetalhes() {
     { id: 'resumo', label: 'Resumo' },
     { id: 'doses', label: 'Doses' },
     { id: 'busca', label: 'Busca ativa' },
+    { id: 'pendencias', label: 'Pendências' },
     { id: 'seguimento', label: 'Seguimento' },
   ];
 
@@ -294,6 +296,8 @@ export default function CasoDetalhes() {
           )}
         </Card>
       )}
+
+      {activeTab === 'pendencias' && <Pendencias codigo={codigoCaso} />}
 
       {activeTab === 'seguimento' && (
         <Card padding="lg">
