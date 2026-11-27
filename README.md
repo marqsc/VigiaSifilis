@@ -10,6 +10,7 @@ Base inicial do sistema de acompanhamento de casos de sífilis em gestantes.
 ## Contratos vigentes
 
 - [Contrato operacional de eventos de doses — SCRUM-50](docs/contratos/SCRUM-50-contrato-operacional-de-doses.md)
+- [Contrato operacional de acompanhamento pós-parto e encaminhamento — SCRUM-83](docs/contratos/SCRUM-83-contrato-operacional-pos-parto.md)
 - [Contrato do módulo de casos — SCRUM-43](docs/discovery/SCRUM-43-contrato_do_modulo_de_casos.md)
 
 ## Pré-requisitos
