@@ -17,6 +17,14 @@ export async function listarCasos({ codigo, nome, limite = 20, offset = 0 } = {}
   return data.casos;
 }
 
+export async function criarCaso(payload) {
+  const data = await api('/casos', {
+    method: 'POST',
+    body: payload,
+  });
+  return data.caso;
+}
+
 export async function getCaso(codigo) {
   const data = await api(`/casos/${codigo}`);
   return data.caso;
