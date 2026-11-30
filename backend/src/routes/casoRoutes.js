@@ -3,6 +3,7 @@ const { authorize } = require('../middlewares/authorize');
 const { createAuthorizePendencias } = require('../middlewares/authorizePendencias');
 
 const CASE_PROFILES = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA', 'PROFISSIONAL_UNIDADE'];
+const CASE_CREATE_PROFILES = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA'];
 // Contrato SCRUM-50 §5: PROFISSIONAL_UNIDADE não tem permissão de escrita no módulo de doses.
 const DOSE_WRITE_PROFILES = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA'];
 
@@ -16,7 +17,7 @@ function createCasoRoutes({ casoController, authenticate, pendenciaController, a
   }
   router.use(authenticate, authorize(...CASE_PROFILES));
   router.get('/', casoController.listar);
-  router.post('/', casoController.cadastrar);
+  router.post('/', authorize(...CASE_CREATE_PROFILES), casoController.cadastrar);
   router.get('/:codigo', casoController.consultar);
   router.patch('/:codigo', casoController.atualizar);
   router.put('/:codigo', casoController.atualizar);
@@ -27,4 +28,4 @@ function createCasoRoutes({ casoController, authenticate, pendenciaController, a
   return router;
 }
 
-module.exports = { createCasoRoutes, CASE_PROFILES, DOSE_WRITE_PROFILES };
+module.exports = { createCasoRoutes, CASE_PROFILES, CASE_CREATE_PROFILES, DOSE_WRITE_PROFILES };

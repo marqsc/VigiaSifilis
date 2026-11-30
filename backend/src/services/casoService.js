@@ -76,7 +76,7 @@ function normalizeCreate(body) {
   const paciente = normalizePatient(body.paciente);
   const semanasGestacionais = body.semanasGestacionais ?? null;
   if (semanasGestacionais !== null
-    && (!Number.isInteger(semanasGestacionais) || semanasGestacionais < 1 || semanasGestacionais > 42)) {
+    && (!Number.isInteger(semanasGestacionais) || semanasGestacionais < 0 || semanasGestacionais > 42)) {
     throw invalidData();
   }
   const statusAcompanhamento = body.statusAcompanhamento ?? 'Acompanhamento ativo';
@@ -96,7 +96,7 @@ function normalizeUpdate(body) {
   if (Object.hasOwn(body, 'paciente')) changes.paciente = normalizePatient(body.paciente, { partial: true });
   if (Object.hasOwn(body, 'semanasGestacionais')) {
     if (body.semanasGestacionais !== null
-      && (!Number.isInteger(body.semanasGestacionais) || body.semanasGestacionais < 1 || body.semanasGestacionais > 42)) {
+      && (!Number.isInteger(body.semanasGestacionais) || body.semanasGestacionais < 0 || body.semanasGestacionais > 42)) {
       throw invalidData();
     }
     changes.semanasGestacionais = body.semanasGestacionais;
