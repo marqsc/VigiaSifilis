@@ -49,7 +49,7 @@ export default function ModalRegistrarDose({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Registrar evento de dose">
+    <Modal isOpen={isOpen} onClose={onClose} title="Registrar evento de dose" disableClose={salvando}>
       <form onSubmit={handleSubmit} className="modal-dose-form">
         <div className="form-group">
           <label htmlFor="dose-situacao" className="form-label">

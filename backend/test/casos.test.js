@@ -276,7 +276,7 @@ async function request(app, path, { perfil, ...options } = {}) {
   }
 }
 
-function jsonOptions(method, body, perfil = 'PROFISSIONAL_UNIDADE') {
+function jsonOptions(method, body, perfil = 'ADMINISTRADOR') {
   return { method, perfil, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
 }
 
@@ -313,6 +313,34 @@ test('casos can be created, listed, consulted and updated', async () => {
   assert.equal(caso.paciente.nome, 'Nome atualizado');
   assert.equal(caso.semanasGestacionais, 30);
   assert.equal(caso.paciente.cpf, '52998224725');
+});
+
+test('criação e atualização aceitam zero semanas apenas para perfis autorizados', async () => {
+  const { app } = createTestApp();
+  const criadoPorAdmin = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-ZERO', paciente: validPatient, semanasGestacionais: 0,
+  }, 'ADMINISTRADOR'));
+  assert.equal(criadoPorAdmin.status, 201);
+  assert.equal((await criadoPorAdmin.json()).caso.semanasGestacionais, 0);
+
+  const criadoPorVigilancia = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-ZERO-VIG',
+    paciente: { nome: 'Paciente de vigilância', cpf: '111.444.777-35', contato: null },
+    semanasGestacionais: 0,
+  }, 'VIGILANCIA_EPIDEMIOLOGICA'));
+  assert.equal(criadoPorVigilancia.status, 201);
+
+  const atualizado = await request(app, '/api/casos/VS-ZERO', jsonOptions('PATCH', {
+    semanasGestacionais: 0,
+  }, 'ADMINISTRADOR'));
+  assert.equal(atualizado.status, 200);
+  assert.equal((await atualizado.json()).caso.semanasGestacionais, 0);
+
+  const profissional = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-PROF-NEGADO', paciente: validPatient, semanasGestacionais: 0,
+  }, 'PROFISSIONAL_UNIDADE'));
+  assert.equal(profissional.status, 403);
+  assert.deepEqual(await profissional.json(), { erro: 'Acesso não autorizado.' });
 });
 
 test('lista casos com filtros, paginação e campos mínimos seguros', async () => {
@@ -494,7 +522,10 @@ test('case input validation rejects malformed patient and pregnancy data', async
   const invalidInputs = [
     { codigo: 'VS-1', paciente: { ...validPatient, cpf: '111.111.111-11' } },
     { codigo: 'VS-1A', paciente: { ...validPatient, cpf: `abc${validPatient.cpf}` } },
+    { codigo: 'VS-NEGATIVO', paciente: validPatient, semanasGestacionais: -1 },
+    { codigo: 'VS-DECIMAL', paciente: validPatient, semanasGestacionais: 1.5 },
     { codigo: 'VS-2', paciente: validPatient, semanasGestacionais: 43 },
+    { codigo: 'VS-TEXTO', paciente: validPatient, semanasGestacionais: '0' },
     { codigo: 'invalid code', paciente: validPatient },
     { codigo: 'VS-3', paciente: { ...validPatient, nome: '' } },
     { codigo: 'VS-4', paciente: validPatient, extra: true },
@@ -505,6 +536,8 @@ test('case input validation rejects malformed patient and pregnancy data', async
   }
   const invalidUpdate = await request(app, '/api/casos/VS-1', jsonOptions('PATCH', { statusAcompanhamento: '' }));
   assert.equal(invalidUpdate.status, 400);
+  const invalidWeeksUpdate = await request(app, '/api/casos/VS-1', jsonOptions('PATCH', { semanasGestacionais: -1 }));
+  assert.equal(invalidWeeksUpdate.status, 400);
   assert.equal(pool.state.pacientes.length, 0);
   assert.equal(pool.state.casos.length, 0);
 });

@@ -36,7 +36,7 @@ export default function ModalBuscaAtiva({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Registrar busca ativa">
+    <Modal isOpen={isOpen} onClose={onClose} title="Registrar busca ativa" disableClose={salvando}>
       <form onSubmit={handleSubmit} className="modal-dose-form">
         <div className="form-row">
           <div className="form-group form-col">
