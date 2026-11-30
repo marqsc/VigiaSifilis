@@ -37,7 +37,7 @@ export default function PendenciaForm({ pendencia, onClose, onSave, erro, salvan
   }
 
   return (
-    <Modal isOpen title={titulo} onClose={() => { if (!salvando) onClose(); }}>
+    <Modal isOpen title={titulo} onClose={onClose} disableClose={salvando}>
       <form className="pendencias-form" onSubmit={enviar} onChange={() => setErroValidacao('')}>
         {pendencia && <p>{pendencia.categoria}{pendencia.caso && ` · ${pendencia.caso.codigo}`}</p>}
         {(erroValidacao || erro) && <AlertBox variant="error" role="alert">{erroValidacao || erro}</AlertBox>}

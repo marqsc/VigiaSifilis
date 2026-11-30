@@ -80,7 +80,7 @@ export default function ModalRegistrarSeguimento({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Registrar seguimento">
+    <Modal isOpen={isOpen} onClose={onClose} title="Registrar seguimento" disableClose={salvando}>
       <form onSubmit={handleSubmit} className="modal-dose-form">
         {erroValidacao && <p className="modal-dose-form__error" role="alert">{erroValidacao}</p>}
 

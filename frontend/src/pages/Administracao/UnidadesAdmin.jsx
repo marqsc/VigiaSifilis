@@ -256,6 +256,7 @@ export default function UnidadesAdmin({ onSectionChange }) {
         isOpen={formularioAberto}
         onClose={fecharFormulario}
         title={unidadeEditada ? 'Editar unidade' : 'Nova unidade'}
+        disableClose={salvando}
       >
         <form className="unit-form" onSubmit={salvar}>
           {erroFormulario && <p className="form-card__error" role="alert">{erroFormulario}</p>}

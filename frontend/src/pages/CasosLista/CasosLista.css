@@ -43,6 +43,13 @@
   font-weight: 600;
 }
 
+.casos-lista__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .casos-lista__refresh:disabled {
   cursor: wait;
   opacity: 0.6;
@@ -256,6 +263,11 @@
 @media (max-width: 600px) {
   .casos-lista__header {
     flex-direction: column;
+  }
+
+  .casos-lista__actions {
+    width: 100%;
+    justify-content: flex-start;
   }
 
   .casos-lista__search {

@@ -15,6 +15,17 @@ const FORMULARIO_INICIAL = {
   semanasGestacionais: '',
 };
 
+const CAMPOS_API = {
+  codigo: 'codigo',
+  nome: 'nome',
+  'paciente.nome': 'nome',
+  cpf: 'cpf',
+  'paciente.cpf': 'cpf',
+  contato: 'contato',
+  'paciente.contato': 'contato',
+  semanasGestacionais: 'semanasGestacionais',
+};
+
 function somenteDigitos(valor) {
   return valor.replace(/\D/g, '');
 }
@@ -62,8 +73,8 @@ function validarFormulario(formulario) {
 
   if (formulario.semanasGestacionais !== '') {
     const semanas = Number(formulario.semanasGestacionais);
-    if (!Number.isInteger(semanas) || semanas < 1 || semanas > 42) {
-      erros.semanasGestacionais = 'Informe um número inteiro de 1 a 42.';
+    if (!Number.isInteger(semanas) || semanas < 0 || semanas > 42) {
+      erros.semanasGestacionais = 'Informe um número inteiro de 0 a 42.';
     }
   }
 
@@ -76,6 +87,7 @@ export default function NovoCaso() {
   const [erros, setErros] = useState({});
   const [modalAberto, setModalAberto] = useState(false);
   const [erroEnvio, setErroEnvio] = useState('');
+  const [erroFormulario, setErroFormulario] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [sucesso, setSucesso] = useState('');
 
@@ -83,12 +95,14 @@ export default function NovoCaso() {
     setFormulario((atual) => ({ ...atual, [campo]: valor }));
     setErros((atual) => ({ ...atual, [campo]: '' }));
     setErroEnvio('');
+    setErroFormulario('');
   }
 
   function abrirConfirmacao(event) {
     event.preventDefault();
     const novosErros = validarFormulario(formulario);
     setErros(novosErros);
+    setErroFormulario('');
     if (Object.keys(novosErros).length === 0) {
       setErroEnvio('');
       setModalAberto(true);
@@ -125,7 +139,18 @@ export default function NovoCaso() {
       window.setTimeout(() => navigate(`/casos/${encodeURIComponent(codigo)}`, { replace: true }), 700);
     } catch (erro) {
       if (erro?.status === 400) {
-        setErroEnvio('Há dados inválidos. Verifique código, nome, CPF e semanas gestacionais.');
+        const errosDaApi = Object.entries(erro.campos || {}).reduce((acumulado, [campo]) => {
+          const campoFormulario = CAMPOS_API[campo];
+          if (campoFormulario) acumulado[campoFormulario] = 'Valor inválido.';
+          return acumulado;
+        }, {});
+        if (Object.keys(errosDaApi).length) {
+          setErros(errosDaApi);
+          setModalAberto(false);
+          setErroFormulario('Revise os campos destacados antes de continuar.');
+        } else {
+          setErroEnvio('Há dados inválidos. Verifique código, nome, CPF e semanas gestacionais.');
+        }
       } else if (erro?.status === 403) {
         setErroEnvio('Seu perfil não tem permissão para cadastrar casos.');
       } else if (erro?.status === 409) {
@@ -153,6 +178,7 @@ export default function NovoCaso() {
 
       <Card className="novo-caso__card" padding="lg">
         <form onSubmit={abrirConfirmacao} noValidate>
+          {erroFormulario && <AlertBox variant="error" role="alert">{erroFormulario}</AlertBox>}
           <div className="novo-caso__grid">
             <label className="novo-caso__field" htmlFor="novo-caso-codigo">
               Código do caso <span aria-hidden="true">*</span>
@@ -180,7 +206,7 @@ export default function NovoCaso() {
 
             <label className="novo-caso__field" htmlFor="novo-caso-semanas">
               Semanas gestacionais
-              <input id="novo-caso-semanas" type="number" min="1" max="42" step="1" value={formulario.semanasGestacionais} onChange={(event) => atualizarCampo('semanasGestacionais', event.target.value)} inputMode="numeric" aria-invalid={Boolean(erros.semanasGestacionais)} aria-describedby={erros.semanasGestacionais ? 'erro-semanas' : undefined} />
+              <input id="novo-caso-semanas" type="number" min="0" max="42" step="1" value={formulario.semanasGestacionais} onChange={(event) => atualizarCampo('semanasGestacionais', event.target.value)} inputMode="numeric" aria-invalid={Boolean(erros.semanasGestacionais)} aria-describedby={erros.semanasGestacionais ? 'erro-semanas' : undefined} />
               {erros.semanasGestacionais && <span id="erro-semanas" className="novo-caso__error">{erros.semanasGestacionais}</span>}
             </label>
           </div>
@@ -191,7 +217,7 @@ export default function NovoCaso() {
         </form>
       </Card>
 
-      <Modal isOpen={modalAberto} onClose={fecharModal} title="Confirmar cadastro do caso">
+      <Modal isOpen={modalAberto} onClose={fecharModal} title="Confirmar cadastro do caso" disableClose={enviando}>
         <div className="novo-caso__confirmation">
           <p>Confira os dados antes de concluir o cadastro.</p>
           {erroEnvio && <AlertBox variant="error" role="alert">{erroEnvio}</AlertBox>}

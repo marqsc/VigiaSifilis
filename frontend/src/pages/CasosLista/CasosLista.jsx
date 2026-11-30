@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, RefreshCw, Search, Users } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { listarCasos } from '../../services/casos';
+import { podeCadastrarCasos } from '../../utils/perfis';
 import './CasosLista.css';
 
 const PAGE_SIZE = 20;
 
 export default function CasosLista() {
+  const { usuario } = useAuth();
   const [casos, setCasos] = useState([]);
   const [busca, setBusca] = useState('');
   const [tipoBusca, setTipoBusca] = useState('nome');
@@ -62,16 +65,21 @@ export default function CasosLista() {
             Pesquise pelo código do caso ou pelo nome da paciente.
           </p>
         </div>
-        <button
-          className="casos-lista__refresh"
-          type="button"
-          onClick={carregarCasos}
-          disabled={carregando}
-          aria-label="Atualizar lista de casos"
-        >
-          <RefreshCw size={17} aria-hidden="true" />
-          <span>Atualizar</span>
-        </button>
+        <div className="casos-lista__actions">
+          {podeCadastrarCasos(usuario?.perfil) && (
+            <Link className="btn btn--primary btn--md" to="/novo-caso">Novo caso</Link>
+          )}
+          <button
+            className="casos-lista__refresh"
+            type="button"
+            onClick={carregarCasos}
+            disabled={carregando}
+            aria-label="Atualizar lista de casos"
+          >
+            <RefreshCw size={17} aria-hidden="true" />
+            <span>Atualizar</span>
+          </button>
+        </div>
       </header>
 
       <div className="casos-lista__search">
