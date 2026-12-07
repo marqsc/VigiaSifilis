@@ -6,7 +6,7 @@
 --
 -- Sequência obrigatória para execução reproduzível em ambiente local:
 --   1. Executar backend/db/seeds/cleanup_demo.sql (para reiniciar a massa local)
---   2. Executar backend/db/seeds/seed_demo.sql (5 casos base: DEMO-0001..0005)
+--   2. Executar backend/db/seeds/seed_demo.sql (4 casos base: DEMO-0001..0004)
 --   3. Executar backend/db/seeds/seed_demo_carga_listagem.sql (60 casos: DEMO-1001..1060)
 -- ============================================================================
 
@@ -144,4 +144,4 @@ SELECT id FROM casos WHERE codigo BETWEEN 'DEMO-1001' AND 'DEMO-1060';
 -- 4. Conferencia rapida
 SELECT
   (SELECT COUNT(*) FROM casos WHERE codigo BETWEEN 'DEMO-1001' AND 'DEMO-1060') AS casos_carga_esperado_60,
-  (SELECT COUNT(*) FROM casos) AS total_casos_no_banco_min_65;
+  (SELECT COUNT(*) FROM casos) AS total_casos_no_banco_min_64;
