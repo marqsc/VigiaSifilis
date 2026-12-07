@@ -112,7 +112,9 @@ test('pós-parto: criação retrospectiva, duplicidade, validação e autorizaç
   for (const invalid of [
     { ...emAcompanhamento, dataEvento: '2026-13-40' },
     { ...emAcompanhamento, situacao: 'OUTRA' },
+    { ...encaminhado, justificativa: undefined },
     { ...encaminhado, destinoEncaminhamento: 'x' },
+    { ...encerrado, justificativa: undefined },
     { ...encerrado, justificativa: 'x' },
     { ...emAcompanhamento, extra: true },
   ]) assert.equal((await request(app, '/api/casos/VS-POS-02/pos-parto', json('POST', invalid, 'ADMINISTRADOR'))).status, 400);
@@ -140,7 +142,10 @@ test('pós-parto: todas transições permitidas preservam histórico e reabertur
   assert.equal((await transition('ENCERRADO')).status, 200);
   const reopened = await transition('EM_ACOMPANHAMENTO');
   assert.equal(reopened.status, 200);
-  assert.equal((await reopened.json()).historico.acao, 'POS_PARTO_REABERTO');
+  const reopenedBody = await reopened.json();
+  assert.ok(Array.isArray(reopenedBody.historico));
+  assert.equal(reopenedBody.historico.length, 1);
+  assert.equal(reopenedBody.historico[0].acao, 'POS_PARTO_REABERTO');
 
   const read = await request(app, '/api/casos/VS-POS-01/pos-parto', { perfil: 'PROFISSIONAL_UNIDADE' });
   const result = await read.json();
@@ -160,4 +165,13 @@ test('pós-parto: transições proibidas e alteração sem acompanhamento retorn
   assert.equal((await request(app, '/api/casos/VS-POS-01/pos-parto/situacao', json('PATCH', { situacao: 'ENCAMINHADO', justificativa: 'Destino obrigatório nesta alteração.' }, 'ADMINISTRADOR'))).status, 400);
   assert.equal((await request(app, '/api/casos/VS-POS-01/pos-parto/situacao', json('PATCH', { situacao: 'ENCERRADO', justificativa: 'x' }, 'ADMINISTRADOR'))).status, 400);
   assert.equal((await request(app, '/api/casos/VS-POS-01/pos-parto/situacao', json('PATCH', { situacao: 'EM_ACOMPANHAMENTO', justificativa: 'Sem alteração.' }, 'ADMINISTRADOR'))).status, 409);
+});
+
+test('pós-parto: alteração de situação exige autenticação e bloqueia Profissional', async () => {
+  const { app } = setup();
+  await request(app, '/api/casos/VS-POS-01/pos-parto', json('POST', emAcompanhamento, 'ADMINISTRADOR'));
+  const body = { situacao: 'ENCERRADO', justificativa: 'Encerramento operacional informado.' };
+  assert.equal((await request(app, '/api/casos/VS-POS-01/pos-parto/situacao', json('PATCH', body))).status, 401);
+  assert.equal((await request(app, '/api/casos/VS-POS-01/pos-parto/situacao', json('PATCH', body, 'PROFISSIONAL_UNIDADE'))).status, 403);
+  assert.equal((await request(app, '/api/casos/VS-POS-01/pos-parto/situacao', json('PATCH', body, 'ADMINISTRADOR', 20))).status, 200);
 });

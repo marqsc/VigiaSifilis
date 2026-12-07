@@ -128,7 +128,7 @@ function createPosPartoService({ pool, auditoriaService }) {
         return { caso, acompanhamento, historico, acao, situacaoAnterior: anterior.situacao };
       });
       await auditar({ usuarioId, ...result, situacaoNova: result.acompanhamento.situacao, request });
-      return { acompanhamento: result.acompanhamento, historico: result.historico };
+      return { acompanhamento: result.acompanhamento, historico: [result.historico] };
     },
   };
 }
