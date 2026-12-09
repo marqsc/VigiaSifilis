@@ -28,9 +28,10 @@ Em uma instalação limpa, aplique as migrations uma única vez, nesta ordem:
 5. `backend/db/migrations/005_alter_doses_gestante.sql`
 6. `backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql`
 7. `backend/db/migrations/007_create_pendencias.sql`
+8. `backend/db/migrations/008_create_acompanhamento_pos_parto.sql`
 
 Siga o procedimento de cópia e `SOURCE` do [README.md](../README.md), incluindo
-a migration 007. Confirme a conexão em `backend/` com `npm run db:check`.
+as migrations 007 e 008. Confirme a conexão em `backend/` com `npm run db:check`.
 
 ## 3. Aplicar e reaplicar a massa
 
@@ -56,8 +57,9 @@ essas unidades e contas locais com e-mail `@demo.vigiasifilis.test`. Ela remove
 antes as pendências e os demais registros filhos.
 
 Ao final do seed, a consulta de conferência deve retornar: 2 unidades, 4 casos,
-4 eventos de dose, 2 registros de seguimento, 3 contatos de busca ativa e 2
-pendências (1 `ABERTA`, 1 `RESOLVIDA`). Após a limpeza, a consulta final deve
+4 eventos de dose, 2 registros de seguimento, 3 contatos de busca ativa, 2
+pendências (1 `ABERTA`, 1 `RESOLVIDA`) e 1 acompanhamento pós-parto com seu
+evento de histórico. Após a limpeza, a consulta final deve
 retornar zero para identificadores da massa base. Não execute o cleanup em uma
 base compartilhada sem revisar os identificadores.
 
@@ -88,12 +90,12 @@ Confirme `http://localhost:3001/health` e acesse `http://localhost:3000`.
 
 ## 5. Cenários disponíveis
 
-| Caso | Doses operacionais | Busca ativa | Seguimento | Pendência |
-|---|---|---|---|---|
-| `DEMO-0001` | 1 evento `PREVISTA` | — | — | — |
-| `DEMO-0002` | 1 evento `APLICADA` | — | 2 registros com marcador `FICTICIO` | — |
-| `DEMO-0003` | 1 evento `INTERROMPIDA` | 2 contatos sintéticos | — | 1 `ABERTA` |
-| `DEMO-0004` | 1 evento `APLICADA` | 1 contato sintético | — | 1 `RESOLVIDA` |
+| Caso | Doses operacionais | Busca ativa | Seguimento | Pendência | Pós-parto |
+|---|---|---|---|---|---|
+| `DEMO-0001` | 1 evento `PREVISTA` | — | — | — | — |
+| `DEMO-0002` | 1 evento `APLICADA` | — | 2 registros com marcador `FICTICIO` | — | — |
+| `DEMO-0003` | 1 evento `INTERROMPIDA` | 2 contatos sintéticos | — | 1 `ABERTA` | — |
+| `DEMO-0004` | 1 evento `APLICADA` | 1 contato sintético | — | 1 `RESOLVIDA` | 1 `ENCAMINHADO` |
 
 Os eventos de dose são independentes: não representam esquema, quantidade,
 intervalo, atraso, reinício ou qualquer regra clínica. `FICTICIO` é apenas um
@@ -111,17 +113,15 @@ acompanhamentos e dados de contato dos pacientes permanecem não informados.
    o marcador não clínico `FICTICIO`.
 4. Consulte `DEMO-0003`; em **Busca ativa**, confira o histórico e, em
    **Pendências**, confira a pendência aberta.
-5. Consulte `DEMO-0004`; confira a pendência resolvida e o contato sintético.
+5. Consulte `DEMO-0004`; confira a pendência resolvida, o contato sintético e o registro pós-parto encaminhado.
 6. Na fila geral de pendências, confira os estados aberto e resolvido.
 7. Entre como Profissional de Unidade e confirme os limites de acesso
    definidos pelos contratos vigentes; não use contas reais.
 
-Os cenários de doses, busca ativa, seguimento e pendências podem também ser
-alterados pela interface conforme as permissões da conta. A seed não inclui
-registros pós-parto: embora exista contrato para esse fluxo, a cadeia de
-migrations vigente ainda não contém tabelas de pós-parto. Não acrescente
-colunas ou tabelas manualmente à massa; quando houver migration oficial, o seed
-deverá ser atualizado para o esquema correspondente.
+Os cenários de doses, busca ativa, seguimento, pendências e pós-parto podem
+ser alterados pela interface conforme as permissões da conta. O pós-parto usa
+somente o estado operacional `ENCAMINHADO`, destino e justificativa fictícios;
+não representa diagnóstico, conduta ou decisão clínica.
 
 ## 7. Limpeza
 

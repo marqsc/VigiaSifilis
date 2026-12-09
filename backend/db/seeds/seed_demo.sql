@@ -2,7 +2,7 @@
 -- seed_demo.sql | Massa ficticia integrada para demonstracao
 -- =====================================================================
 -- Use somente em banco de desenvolvimento/demonstracao, nunca em producao.
--- Requer migrations 001 a 007 aplicadas. Nao cria usuarios, senhas ou hashes.
+-- Requer migrations 001 a 008 aplicadas. Nao cria usuarios, senhas ou hashes.
 --
 -- Campos clinicos dos acompanhamentos permanecem NULL. O seguimento usa
 -- somente o marcador textual FICTICIO, nao um resultado clinico. Eventos,
@@ -72,6 +72,25 @@ VALUES
    'RESOLVIDA', '2026-11-12 10:00:00', '2026-11-12 11:00:00',
    'Resolucao sintetica de demonstracao; sem informacao clinica.');
 
+-- 7. Pos-parto operacional ficticio, sem diagnostico ou decisao clinica.
+INSERT INTO acompanhamentos_pos_parto
+  (caso_id, data_evento, situacao, destino_encaminhamento, observacao, criado_por)
+VALUES
+  ((SELECT id FROM casos WHERE codigo = 'DEMO-0004'), '2026-11-13',
+   'ENCAMINHADO', 'Referencia operacional ficticia',
+   'Registro sintetico de demonstracao.', NULL);
+
+SET @pos_parto = (SELECT id FROM acompanhamentos_pos_parto
+  WHERE caso_id = (SELECT id FROM casos WHERE codigo = 'DEMO-0004'));
+
+INSERT INTO historico_acompanhamento_pos_parto
+  (acompanhamento_pos_parto_id, acao, situacao_anterior, situacao_nova,
+   destino_encaminhamento, justificativa, executado_por)
+VALUES
+  (@pos_parto, 'POS_PARTO_CRIADO', NULL, 'ENCAMINHADO',
+   'Referencia operacional ficticia',
+   'Inclusao retrospectiva ficticia para demonstracao.', NULL);
+
 -- Conferencia rapida: os valores retornados devem corresponder aos nomes.
 SELECT
   (SELECT COUNT(*) FROM unidades_saude WHERE cnes LIKE 'DEMO%') AS unidades_esperado_2,
@@ -92,4 +111,6 @@ SELECT
   (SELECT COUNT(*) FROM busca_ativa_contatos WHERE acompanhamento_id IN (@acomp_busca, @acomp_pendencia)) AS contatos_busca_esperado_3,
   (SELECT COUNT(*) FROM pendencias p JOIN casos c ON c.id = p.caso_id WHERE c.codigo BETWEEN 'DEMO-0001' AND 'DEMO-0004') AS pendencias_esperado_2,
   (SELECT COUNT(*) FROM pendencias p JOIN casos c ON c.id = p.caso_id WHERE c.codigo BETWEEN 'DEMO-0001' AND 'DEMO-0004' AND p.situacao = 'ABERTA') AS abertas_esperado_1,
-  (SELECT COUNT(*) FROM pendencias p JOIN casos c ON c.id = p.caso_id WHERE c.codigo BETWEEN 'DEMO-0001' AND 'DEMO-0004' AND p.situacao = 'RESOLVIDA') AS resolvidas_esperado_1;
+  (SELECT COUNT(*) FROM pendencias p JOIN casos c ON c.id = p.caso_id WHERE c.codigo BETWEEN 'DEMO-0001' AND 'DEMO-0004' AND p.situacao = 'RESOLVIDA') AS resolvidas_esperado_1,
+  (SELECT COUNT(*) FROM acompanhamentos_pos_parto a JOIN casos c ON c.id = a.caso_id WHERE c.codigo = 'DEMO-0004') AS pos_parto_esperado_1,
+  (SELECT COUNT(*) FROM historico_acompanhamento_pos_parto WHERE acompanhamento_pos_parto_id = @pos_parto) AS historico_pos_parto_esperado_1;
