@@ -1,56 +1,73 @@
-# Roteiro de demonstração — VigiaSífilis (SCRUM-60)
+# Roteiro de demonstração — VigiaSífilis
 
-Este roteiro usa somente dados fictícios em um banco de desenvolvimento ou demonstração. Não utilize dados pessoais, clínicos, credenciais ou infraestrutura de produção.
+Este roteiro prepara uma massa reproduzível para ambiente local de
+desenvolvimento ou demonstração. Todos os nomes e registros são fictícios.
+Não utilize dados pessoais, clínicos, credenciais ou infraestrutura de
+produção.
 
 ## 1. Pré-requisitos
 
 - Node.js 24 LTS, npm, Docker Desktop e Docker Compose.
 - Contêiner MySQL `DB-VigiaSifilis` em execução, na porta `3307`.
-- Arquivo `.env.docker` local com `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `JWT_SECRET`; não versione esse arquivo.
+- Arquivo local `.env.docker` com `DB_NAME`, `DB_USER`, `DB_PASSWORD` e
+  `JWT_SECRET`; não versione esse arquivo.
+- Banco dedicado vazio para a demonstração. Não execute migrations nem a
+  limpeza em uma base que contenha dados necessários.
 
-Os endereços usados são interface `http://localhost:3000` e API `http://localhost:3001`.
+Os endereços usados são a interface `http://localhost:3000` e a API
+`http://localhost:3001`.
 
-## 2. Migrations
+## 2. Preparar um banco vazio
 
-Em uma instalação nova, aplique manualmente e uma única vez, nesta ordem:
+Em uma instalação limpa, aplique as migrations uma única vez, nesta ordem:
 
-1. `001_create_roles_and_users.sql`
-2. `002_create_audit_log.sql`
-3. `003_create_acompanhamento_e_vdrl.sql`
-4. `004_create_unidades_e_vinculos.sql`
-5. `005_alter_doses_gestante.sql`
-6. `006_permitir_campos_desconhecidos_em_acompanhamentos.sql`
+1. `backend/db/migrations/001_create_roles_and_users.sql`
+2. `backend/db/migrations/002_create_audit_log.sql`
+3. `backend/db/migrations/003_create_acompanhamento_e_vdrl.sql`
+4. `backend/db/migrations/004_create_unidades_e_vinculos.sql`
+5. `backend/db/migrations/005_alter_doses_gestante.sql`
+6. `backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql`
+7. `backend/db/migrations/007_create_pendencias.sql`
 
-Instalações novas devem aplicar as migrations `001` a `006`. Bases já preparadas até a migration `005` devem aplicar somente a migration `006` uma única vez. Siga o procedimento de cópia e `SOURCE` do `README.md`. A migration `005` é obrigatória para os eventos de dose (`situacao`, datas específicas por evento e `origem_informacao`). A migration `006` impede que informações clínicas negativas sejam criadas por padrão quando ainda não foram informadas. Confirme a conexão em `backend/` com `npm run db:check`.
+Siga o procedimento de cópia e `SOURCE` do [README.md](../README.md), incluindo
+a migration 007. Confirme a conexão em `backend/` com `npm run db:check`.
 
-## 3. Aplicar a massa técnica
+## 3. Aplicar e reaplicar a massa
 
-Copie os scripts para o contêiner e abra o cliente MySQL com o usuário definido em `DB_USER`; a senha deve ser solicitada no terminal.
+Copie os dois scripts para o contêiner MySQL:
 
 ```powershell
 docker cp backend/db/seeds/cleanup_demo.sql DB-VigiaSifilis:/tmp/cleanup_demo.sql
 docker cp backend/db/seeds/seed_demo.sql DB-VigiaSifilis:/tmp/seed_demo.sql
-docker exec -it DB-VigiaSifilis mysql --default-character-set=utf8mb4 -u <valor-de-DB_USER> -p <valor-de-DB_NAME>
+docker exec -it DB-VigiaSifilis mysql --default-character-set=utf8mb4 -u <usuario-do-banco> -p <nome-do-banco>
 ```
 
-No prompt do MySQL, execute:
+No prompt MySQL, prepare a massa:
 
 ```sql
 SOURCE /tmp/cleanup_demo.sql;
 SOURCE /tmp/seed_demo.sql;
 ```
 
-O seed não é reaplicável sozinho. Antes de executá-lo novamente, rode manualmente `cleanup_demo.sql`. Ele remove apenas casos `DEMO-%`, unidades com CNES `DEMO%` e contas locais com e-mail `@demo.vigiasifilis.test`.
+Para repor a mesma massa, execute os mesmos dois `SOURCE` na mesma ordem.
+`seed_demo.sql` não é idempotente sozinho; a limpeza remove somente os casos
+`DEMO-%`, pacientes sem outros casos vinculados, unidades `DEMO%`, vínculos a
+essas unidades e contas locais com e-mail `@demo.vigiasifilis.test`. Ela remove
+antes as pendências e os demais registros filhos.
 
-A conferência do seed deve retornar: 2 unidades, 4 casos, 4 eventos, 1 evento `PREVISTA`, 2 `APLICADA` e 1 `INTERROMPIDA`. A conferência do cleanup deve retornar zero para seus identificadores de massa.
+Ao final do seed, a consulta de conferência deve retornar: 2 unidades, 4 casos,
+4 eventos de dose, 2 registros de seguimento, 3 contatos de busca ativa e 2
+pendências (1 `ABERTA`, 1 `RESOLVIDA`). Após a limpeza, a consulta final deve
+retornar zero para identificadores da massa base. Não execute o cleanup em uma
+base compartilhada sem revisar os identificadores.
 
-## 4. Contas locais de demonstração
+## 4. Contas locais e inicialização
 
-O seed não cria contas, senhas ou hashes. O responsável deve provisionar localmente as contas necessárias e definir senhas fortes fora do Git.
-
-- Se não houver administrador, use o comando operacional `npm run admin:create` em `backend/`, conforme o README, com variáveis temporárias da sessão local.
-- Após autenticar como Administrador, crie pela área de Administração as contas fictícias abaixo e vincule perfis profissionais às unidades `DEMO001` ou `DEMO002` quando necessário.
-- Não registre senhas em arquivos, roteiro, commits, capturas de tela ou logs.
+O seed não cria usuários, senhas, hashes ou vínculos de perfil. Provisione
+localmente as contas necessárias, usando senhas fortes e fora do Git. O
+Administrador inicial pode ser criado com `npm run admin:create` em
+`backend/`, conforme o README. Contas adicionais podem ser criadas na área de
+Administração:
 
 | Perfil | E-mail fictício sugerido |
 |---|---|
@@ -58,9 +75,10 @@ O seed não cria contas, senhas ou hashes. O responsável deve provisionar local
 | Vigilância Epidemiológica | `vigilancia.demo@demo.vigiasifilis.test` |
 | Profissional de Unidade | `profissional.demo@demo.vigiasifilis.test` |
 
-## 5. Subir a aplicação
+Vincule perfis profissionais às unidades `DEMO001` ou `DEMO002` se necessário.
+Não registre senhas em arquivos, roteiro, commits, capturas de tela ou logs.
 
-Na raiz do projeto:
+Com o MySQL configurado e `.env.docker` preenchido, suba os serviços na raiz:
 
 ```powershell
 docker compose --env-file .env.docker up -d --build
@@ -68,49 +86,50 @@ docker compose --env-file .env.docker up -d --build
 
 Confirme `http://localhost:3001/health` e acesse `http://localhost:3000`.
 
-## 6. Massa disponível
+## 5. Cenários disponíveis
 
-| Caso | Evento independente | Origem da informação |
-|---|---|---|
-| `DEMO-0001` | `PREVISTA` | `ATENDIMENTO_UNIDADE` |
-| `DEMO-0002` | `APLICADA` | `PEC` |
-| `DEMO-0003` | `INTERROMPIDA` | `PLANILHA_VIEP` |
-| `DEMO-0004` | `APLICADA` | `OUTRA_FONTE` |
+| Caso | Doses operacionais | Busca ativa | Seguimento | Pendência |
+|---|---|---|---|---|
+| `DEMO-0001` | 1 evento `PREVISTA` | — | — | — |
+| `DEMO-0002` | 1 evento `APLICADA` | — | 2 registros com marcador `FICTICIO` | — |
+| `DEMO-0003` | 1 evento `INTERROMPIDA` | 2 contatos sintéticos | — | 1 `ABERTA` |
+| `DEMO-0004` | 1 evento `APLICADA` | 1 contato sintético | — | 1 `RESOLVIDA` |
 
-Esses registros são técnicos e fictícios. Eles não representam esquema, quantidade, intervalo, atraso, reinício ou qualquer interpretação clínica.
+Os eventos de dose são independentes: não representam esquema, quantidade,
+intervalo, atraso, reinício ou qualquer regra clínica. `FICTICIO` é apenas um
+marcador de demonstração no campo textual do seguimento; não é resultado,
+titulação ou dado de exame. Contatos, descrições e evidências de pendência são
+textos operacionais sintéticos, sem contato real. Campos clínicos dos
+acompanhamentos e dados de contato dos pacientes permanecem não informados.
 
-## 7. Passos da demonstração
+## 6. Passos da demonstração
 
-1. Entre com uma conta local de Administrador. Confirme o acesso à Administração e a criação de usuários fictícios.
-2. Entre com a conta local de Vigilância e abra `http://localhost:3000/casos/DEMO-0001`.
-3. Na aba **Tratamento**, confira o histórico de eventos retornado pela API. A tela utiliza `situacao`, `origemInformacao` e a data correspondente ao evento.
-4. Abra `DEMO-0002`, `DEMO-0003` e `DEMO-0004` para verificar as quatro origens permitidas e os três estados (`PREVISTA`, `APLICADA` e `INTERROMPIDA`).
-5. Pela interface, use **Registrar dose** para incluir um novo evento técnico fictício. Escolha a situação, a data exibida para essa situação e uma origem permitida. Confirme que o novo evento aparece no histórico.
-6. Como Profissional de Unidade, tente registrar um evento de dose. O resultado esperado é bloqueio por permissão (`403`).
+1. Entre com uma conta local de Vigilância e abra a lista de casos.
+2. Consulte `DEMO-0001`; na aba **Doses**, confira o evento técnico e registre
+   outro evento fictício, se desejar.
+3. Consulte `DEMO-0002`; em **Seguimento**, confira os dois registros que usam
+   o marcador não clínico `FICTICIO`.
+4. Consulte `DEMO-0003`; em **Busca ativa**, confira o histórico e, em
+   **Pendências**, confira a pendência aberta.
+5. Consulte `DEMO-0004`; confira a pendência resolvida e o contato sintético.
+6. Na fila geral de pendências, confira os estados aberto e resolvido.
+7. Entre como Profissional de Unidade e confirme os limites de acesso
+   definidos pelos contratos vigentes; não use contas reais.
 
-Opcionalmente, o mesmo fluxo pode ser validado pela API com data ISO:
+Os cenários de doses, busca ativa, seguimento e pendências podem também ser
+alterados pela interface conforme as permissões da conta. A seed não inclui
+registros pós-parto: embora exista contrato para esse fluxo, a cadeia de
+migrations vigente ainda não contém tabelas de pós-parto. Não acrescente
+colunas ou tabelas manualmente à massa; quando houver migration oficial, o seed
+deverá ser atualizado para o esquema correspondente.
 
-```http
-POST http://localhost:3001/api/casos/DEMO-0001/doses
-Authorization: Bearer <token-local>
-Content-Type: application/json
+## 7. Limpeza
 
-{
-  "situacao": "PREVISTA",
-  "dataPrevista": "2026-10-27",
-  "origemInformacao": "ATENDIMENTO_UNIDADE",
-  "observacao": "Evento técnico fictício"
-}
-```
-
-O resultado esperado é `200`. Para `APLICADA`, informe `dataAplicada`; para `INTERROMPIDA`, informe `dataInterrupcao`.
-
-## 8. Limpeza final
-
-No prompt do MySQL, execute manualmente:
+No prompt MySQL, execute:
 
 ```sql
 SOURCE /tmp/cleanup_demo.sql;
 ```
 
-Todas as colunas da conferência devem retornar `0`. O script não remove dados que não usem os identificadores restritos de demonstração.
+Confirme que as colunas da consulta final retornam `0`. O script não remove
+registros que não usem os identificadores restritos da demonstração.
