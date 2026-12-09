@@ -49,6 +49,7 @@ Em uma instalação nova, execute as migrations abaixo na ordem indicada:
 5. `backend/db/migrations/005_alter_doses_gestante.sql`
 6. `backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql`
 7. `backend/db/migrations/007_create_pendencias.sql`
+8. `backend/db/migrations/008_create_acompanhamento_pos_parto.sql`
 
 Para executar os arquivos, copie-os para o contêiner MySQL:
 
@@ -60,6 +61,7 @@ docker cp backend/db/migrations/004_create_unidades_e_vinculos.sql DB-VigiaSifil
 docker cp backend/db/migrations/005_alter_doses_gestante.sql DB-VigiaSifilis:/tmp/005_alter_doses_gestante.sql
 docker cp backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql DB-VigiaSifilis:/tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql
 docker cp backend/db/migrations/007_create_pendencias.sql DB-VigiaSifilis:/tmp/007_create_pendencias.sql
+docker cp backend/db/migrations/008_create_acompanhamento_pos_parto.sql DB-VigiaSifilis:/tmp/008_create_acompanhamento_pos_parto.sql
 ```
 
 Conecte-se ao banco utilizando o usuário configurado para a aplicação:
@@ -78,15 +80,16 @@ SOURCE /tmp/004_create_unidades_e_vinculos.sql;
 SOURCE /tmp/005_alter_doses_gestante.sql;
 SOURCE /tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql;
 SOURCE /tmp/007_create_pendencias.sql;
+SOURCE /tmp/008_create_acompanhamento_pos_parto.sql;
 ```
 
 O MySQL solicitará a senha ao estabelecer a conexão. Execute as migrations somente em uma base que ainda não tenha recebido essas alterações; não as reaplique em um banco existente com dados.
 
-Em uma base que já executou as migrations 001 a 005, aplique a migration 006 uma única vez e, em seguida, a migration 007. Se a migration 006 já foi aplicada, aplique somente a 007.
+Em uma base que já executou as migrations 001 a 005, aplique as migrations 006, 007 e 008, uma única vez e nesta ordem. Se 006 e 007 já foram aplicadas, aplique somente a 008.
 
 A migration 006 permite que campos clínicos ainda não informados permaneçam como `NULL`. Ela não altera nem preenche dados clínicos existentes.
 
-Confirme que a lista inclui, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento`, `busca_ativa_contatos`, `unidades_saude`, `usuario_unidades` e `pendencias`.
+Confirme que a lista inclui, no mínimo: `perfis`, `usuarios`, `auditoria`, `pacientes`, `casos`, `acompanhamentos`, `doses_gestante`, `vdrl_seguimento`, `busca_ativa_contatos`, `unidades_saude`, `usuario_unidades`, `pendencias`, `acompanhamentos_pos_parto` e `historico_acompanhamento_pos_parto`.
 
 ### Seed de unidades fictícias
 
@@ -112,7 +115,7 @@ O script `backend/scripts/seed-caso-exemplo.js` pode ser utilizado para criar um
 
 ### Tabelas esperadas
 
-Após a execução das sete migrations, devem existir as seguintes tabelas:
+Após a execução das oito migrations, devem existir as seguintes tabelas:
 
 - `perfis`
 - `usuarios`
@@ -126,13 +129,14 @@ Após a execução das sete migrations, devem existir as seguintes tabelas:
 - `unidades_saude`
 - `usuario_unidades`
 - `pendencias`
+- `acompanhamentos_pos_parto`
+- `historico_acompanhamento_pos_parto`
 
 ### Massa integrada de demonstração
 
 O roteiro [docs/SCRUM-60-RoteiroDemonstracao.md](docs/SCRUM-60-RoteiroDemonstracao.md)
 documenta a carga fictícia integrada para casos, doses, busca ativa,
-seguimento e pendências. Ela exige as migrations 001 a 007 e não inclui
-pós-parto porque esse fluxo ainda não possui tabelas na cadeia de migrations.
+seguimento, pendências e pós-parto. Ela exige as migrations 001 a 008.
 
 Para conferir as tabelas no MySQL:
 

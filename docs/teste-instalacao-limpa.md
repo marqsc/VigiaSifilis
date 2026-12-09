@@ -47,7 +47,7 @@ Confira `http://localhost:3001/health` e o endereço Vite mostrado no terminal. 
 
 ## Banco novo, migrations e dados fictícios
 
-Use uma base vazia dedicada ao teste. Não reaplique as migrations em uma base com dados. O teste registrado criou `vigiasifilis_instalacao_limpa`; para repetir a instalação do zero, escolha outro nome de schema vazio e substitua `vigiasifilis_instalacao_limpa` em todos os comandos/SQL desta seção. Com o contêiner local `DB-VigiaSifilis` iniciado e credenciais locais configuradas, copie e aplique as sete migrations na ordem abaixo. O login com `-p` solicita a senha sem colocá-la no comando:
+Use uma base vazia dedicada ao teste. Não reaplique as migrations em uma base com dados. O teste registrado criou `vigiasifilis_instalacao_limpa`; para repetir a instalação do zero, escolha outro nome de schema vazio e substitua `vigiasifilis_instalacao_limpa` em todos os comandos/SQL desta seção. Com o contêiner local `DB-VigiaSifilis` iniciado e credenciais locais configuradas, copie e aplique as oito migrations na ordem abaixo. O login com `-p` solicita a senha sem colocá-la no comando:
 
 ```powershell
 docker start DB-VigiaSifilis
@@ -58,6 +58,7 @@ docker cp backend/db/migrations/004_create_unidades_e_vinculos.sql DB-VigiaSifil
 docker cp backend/db/migrations/005_alter_doses_gestante.sql DB-VigiaSifilis:/tmp/005_alter_doses_gestante.sql
 docker cp backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql DB-VigiaSifilis:/tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql
 docker cp backend/db/migrations/007_create_pendencias.sql DB-VigiaSifilis:/tmp/007_create_pendencias.sql
+docker cp backend/db/migrations/008_create_acompanhamento_pos_parto.sql DB-VigiaSifilis:/tmp/008_create_acompanhamento_pos_parto.sql
 docker exec -it DB-VigiaSifilis mysql -u <usuario-administrador> -p
 ```
 
@@ -84,6 +85,7 @@ SOURCE /tmp/004_create_unidades_e_vinculos.sql;
 SOURCE /tmp/005_alter_doses_gestante.sql;
 SOURCE /tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql;
 SOURCE /tmp/007_create_pendencias.sql;
+SOURCE /tmp/008_create_acompanhamento_pos_parto.sql;
 SHOW TABLES;
 ```
 
