@@ -61,3 +61,25 @@ export async function salvarSeguimento(codigo, payload) {
   });
   return data.caso;
 }
+
+export async function consultarPosParto(codigo) {
+  const data = await api(`/casos/${codigo}/pos-parto`);
+  if (!Array.isArray(data?.historico) || !Object.hasOwn(data || {}, 'acompanhamento')) {
+    throw new Error('A resposta de pós-parto está em um formato inválido.');
+  }
+  return data;
+}
+
+export async function registrarPosParto(codigo, payload) {
+  return api(`/casos/${codigo}/pos-parto`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export async function alterarSituacaoPosParto(codigo, payload) {
+  return api(`/casos/${codigo}/pos-parto/situacao`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}
