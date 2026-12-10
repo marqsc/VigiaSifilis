@@ -9,6 +9,8 @@ import AlertBox from '../../components/common/AlertBox';
 import ModalRegistrarDose from '../../components/casos/ModalRegistrarDose';
 import ModalBuscaAtiva from '../../components/casos/ModalBuscaAtiva';
 import ModalRegistrarSeguimento from '../../components/casos/ModalRegistrarSeguimento';
+import ModalRegistrarPosParto from '../../components/casos/ModalRegistrarPosParto';
+import ModalAlterarSituacaoPosParto from '../../components/casos/ModalAlterarSituacaoPosParto';
 import { useAuth } from '../../context/AuthContext';
 import {
   getCaso,
@@ -16,6 +18,9 @@ import {
   registrarDose,
   registrarBuscaAtiva,
   salvarSeguimento,
+  consultarPosParto,
+  registrarPosParto,
+  alterarSituacaoPosParto,
 } from '../../services/casos';
 import { PERFIS } from '../../utils/perfis';
 import { RefreshCw } from 'lucide-react';
@@ -41,11 +46,39 @@ function dadosSeguimentoRegistrados(caso) {
   return (caso?.seguimento?.vdrlMensal || []).filter((item) => item.data || item.titulacao);
 }
 
+const ROTULOS_SITUACAO_POS_PARTO = {
+  EM_ACOMPANHAMENTO: 'Em acompanhamento',
+  ENCAMINHADO: 'Encaminhado',
+  ENCERRADO: 'Encerrado',
+};
+
+function rotuloSituacaoPosParto(situacao) {
+  return ROTULOS_SITUACAO_POS_PARTO[situacao] || 'Não informado';
+}
+
+function rotuloAcaoPosParto(acao) {
+  if (acao === 'POS_PARTO_CRIADO') return 'Acompanhamento registrado';
+  if (acao === 'POS_PARTO_REABERTO') return 'Reabrir acompanhamento';
+  return 'Situação alterada';
+}
+
+function mensagemErroPosParto(erro, operacao) {
+  if (erro?.status === 403) return 'Seu perfil possui acesso somente para consulta.';
+  if (erro?.status === 404) return 'O caso ou acompanhamento pós-parto não está disponível.';
+  if (erro?.status === 401) return 'Sua sessão expirou. Entre novamente para continuar.';
+  if (erro?.status === 400) return 'Revise os campos obrigatórios ou inválidos e tente novamente.';
+  if (erro?.status === 409) return operacao === 'criar'
+    ? 'Já existe um acompanhamento pós-parto para este caso.'
+    : 'A transição de situação não é permitida.';
+  return 'Não foi possível concluir a operação. Tente novamente.';
+}
+
 export default function CasoDetalhes() {
   const { id } = useParams();
   const { usuario } = useAuth();
   const codigoCaso = id ? id.toUpperCase() : '';
   const podeRegistrarDose = [PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA].includes(usuario?.perfil);
+  const podeEscreverPosParto = [PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA].includes(usuario?.perfil);
   const [caso, setCaso] = useState(null);
   const [doses, setDoses] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -61,6 +94,14 @@ export default function CasoDetalhes() {
   const [isModalBuscaOpen, setIsModalBuscaOpen] = useState(false);
   const [isModalSeguimentoOpen, setIsModalSeguimentoOpen] = useState(false);
   const [atualizandoSeguimento, setAtualizandoSeguimento] = useState(false);
+  const [posParto, setPosParto] = useState({ acompanhamento: null, historico: [] });
+  const [posPartoConsultado, setPosPartoConsultado] = useState(false);
+  const [carregandoPosParto, setCarregandoPosParto] = useState(false);
+  const [erroPosParto, setErroPosParto] = useState('');
+  const [sucessoPosParto, setSucessoPosParto] = useState('');
+  const [modalRegistroPosPartoAberto, setModalRegistroPosPartoAberto] = useState(false);
+  const [modalAlteracaoPosPartoAberto, setModalAlteracaoPosPartoAberto] = useState(false);
+  const [salvandoPosParto, setSalvandoPosParto] = useState(false);
 
   const carregarDoses = useCallback(async () => {
     try {
@@ -171,6 +212,81 @@ export default function CasoDetalhes() {
     }
   }
 
+  const carregarPosParto = useCallback(async () => {
+    setCarregandoPosParto(true);
+    setErroPosParto('');
+    try {
+      const resultado = await consultarPosParto(codigoCaso);
+      setPosParto(resultado);
+      setPosPartoConsultado(true);
+      return resultado;
+    } catch (erro) {
+      setErroPosParto(mensagemErroPosParto(erro));
+      return null;
+    } finally {
+      setCarregandoPosParto(false);
+    }
+  }, [codigoCaso]);
+
+  function atualizarPosPartoNoEstado(resultado) {
+    setPosParto((atual) => ({
+      acompanhamento: resultado.acompanhamento,
+      historico: [...(atual.historico || []), ...(resultado.historico || [])],
+    }));
+    setPosPartoConsultado(true);
+  }
+
+  async function handleRegistrarPosParto(payload) {
+    setSalvandoPosParto(true);
+    setErroPosParto('');
+    setSucessoPosParto('');
+    try {
+      const resultado = await registrarPosParto(codigoCaso, payload);
+      atualizarPosPartoNoEstado(resultado);
+      setSucessoPosParto('Acompanhamento pós-parto registrado com sucesso.');
+      return { ok: true };
+    } catch (erro) {
+      const mensagem = mensagemErroPosParto(erro, 'criar');
+      if (erro?.status === 409) {
+        await carregarPosParto();
+        setErroPosParto(mensagem);
+        setModalRegistroPosPartoAberto(false);
+      }
+      return { ok: false, erro: mensagem };
+    } finally {
+      setSalvandoPosParto(false);
+    }
+  }
+
+  async function handleAlterarSituacaoPosParto(payload) {
+    setSalvandoPosParto(true);
+    setErroPosParto('');
+    setSucessoPosParto('');
+    try {
+      const resultado = await alterarSituacaoPosParto(codigoCaso, payload);
+      atualizarPosPartoNoEstado(resultado);
+      setSucessoPosParto(payload.situacao === 'EM_ACOMPANHAMENTO' && posParto.acompanhamento?.situacao === 'ENCERRADO'
+        ? 'Acompanhamento pós-parto reaberto com sucesso.'
+        : 'Situação pós-parto atualizada com sucesso.');
+      return { ok: true };
+    } catch (erro) {
+      const mensagem = mensagemErroPosParto(erro, 'alterar');
+      if (erro?.status === 409) {
+        await carregarPosParto();
+        setErroPosParto(mensagem);
+        setModalAlteracaoPosPartoAberto(false);
+      }
+      return { ok: false, erro: mensagem };
+    } finally {
+      setSalvandoPosParto(false);
+    }
+  }
+
+  function alterarAba(proximaAba) {
+    setActiveTab(proximaAba);
+    if (proximaAba === 'pos-parto' && !posPartoConsultado) carregarPosParto();
+  }
+
   if (carregando) {
     return <p className="case-loading" role="status">Carregando dados do caso…</p>;
   }
@@ -191,6 +307,7 @@ export default function CasoDetalhes() {
     { id: 'busca', label: 'Busca ativa' },
     { id: 'pendencias', label: 'Pendências' },
     { id: 'seguimento', label: 'Seguimento' },
+    { id: 'pos-parto', label: 'Pós-parto' },
   ];
 
   return (
@@ -207,7 +324,7 @@ export default function CasoDetalhes() {
 
       {erroOperacao && <AlertBox variant="error" role="alert">{erroOperacao}</AlertBox>}
 
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+      <Tabs tabs={tabs} activeTab={activeTab} onChange={alterarAba} />
 
       {activeTab === 'resumo' && (
         <div className="case-details-grid">
@@ -315,6 +432,50 @@ export default function CasoDetalhes() {
         </Card>
       )}
 
+      {activeTab === 'pos-parto' && (
+        <Card padding="lg">
+          <div className="card-header-with-action">
+            <div><h2 className="section-title">Acompanhamento pós-parto</h2></div>
+            <div className="card-header-actions">
+              <Button variant="outline" size="sm" onClick={carregarPosParto} disabled={carregandoPosParto} aria-label="Atualizar pós-parto"><RefreshCw size={15} /></Button>
+              {!carregandoPosParto && !posParto.acompanhamento && podeEscreverPosParto && <Button variant="primary" onClick={() => setModalRegistroPosPartoAberto(true)}>Registrar pós-parto</Button>}
+              {!carregandoPosParto && posParto.acompanhamento && podeEscreverPosParto && <Button variant="primary" onClick={() => setModalAlteracaoPosPartoAberto(true)}>{posParto.acompanhamento.situacao === 'ENCERRADO' ? 'Reabrir acompanhamento' : 'Alterar situação'}</Button>}
+            </div>
+          </div>
+
+          {sucessoPosParto && <AlertBox variant="success" role="status">{sucessoPosParto}</AlertBox>}
+          {erroPosParto && <AlertBox variant="error" role="alert">{erroPosParto} <Button variant="ghost" size="sm" onClick={carregarPosParto}>Tentar novamente</Button></AlertBox>}
+
+          {carregandoPosParto ? <p className="empty-tab-state" role="status">Carregando acompanhamento pós-parto…</p> : !erroPosParto && !posParto.acompanhamento ? (
+            <p className="empty-tab-state">Nenhum acompanhamento pós-parto registrado para este caso.</p>
+          ) : !erroPosParto && (
+            <>
+              <div className="pos-parto-details">
+                <div className="pos-parto-details__item"><span>Situação</span><Badge variant="neutral">{rotuloSituacaoPosParto(posParto.acompanhamento.situacao)}</Badge></div>
+                <div className="pos-parto-details__item"><span>Data do evento</span><strong>{formatarData(posParto.acompanhamento.dataEvento)}</strong></div>
+                {posParto.acompanhamento.destinoEncaminhamento && <div className="pos-parto-details__item"><span>Destino do encaminhamento</span><strong>{posParto.acompanhamento.destinoEncaminhamento}</strong></div>}
+                {posParto.acompanhamento.observacao && <div className="pos-parto-details__item pos-parto-details__item--wide"><span>Observação</span><strong>{posParto.acompanhamento.observacao}</strong></div>}
+                {(posParto.acompanhamento.criadoPor?.nome || posParto.acompanhamento.criadoEm) && <div className="pos-parto-details__item pos-parto-details__item--wide"><span>Registrado por</span><strong>{posParto.acompanhamento.criadoPor?.nome || 'Não informado'}{posParto.acompanhamento.criadoEm ? ` em ${formatarDataHora(posParto.acompanhamento.criadoEm)}` : ''}</strong></div>}
+              </div>
+
+              <h3 className="pos-parto-history__title">Histórico</h3>
+              {posParto.historico.length === 0 ? <p className="empty-tab-state">Nenhum evento registrado.</p> : (
+                <ol className="pos-parto-history">
+                  {posParto.historico.map((evento) => (
+                    <li key={evento.id} className="pos-parto-history__item">
+                      <div><strong>{rotuloAcaoPosParto(evento.acao)}</strong><span>{evento.situacaoAnterior ? `${rotuloSituacaoPosParto(evento.situacaoAnterior)} → ` : ''}{rotuloSituacaoPosParto(evento.situacaoNova)}</span></div>
+                      {evento.destinoEncaminhamento && <p>Destino: {evento.destinoEncaminhamento}</p>}
+                      {evento.justificativa && <p>Justificativa: {evento.justificativa}</p>}
+                      <small>{evento.executadoPor?.nome || 'Não informado'}{evento.ocorridoEm ? ` · ${formatarDataHora(evento.ocorridoEm)}` : ''}</small>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          )}
+        </Card>
+      )}
+
       {podeRegistrarDose && <ModalRegistrarDose isOpen={isModalDoseOpen} onClose={() => setIsModalDoseOpen(false)} onSalvarDose={handleSalvarDose} salvando={salvando} />}
       <ModalBuscaAtiva isOpen={isModalBuscaOpen} onClose={() => setIsModalBuscaOpen(false)} onSalvarBuscaAtiva={handleSalvarBuscaAtiva} salvando={salvando} />
       <ModalRegistrarSeguimento
@@ -324,6 +485,17 @@ export default function CasoDetalhes() {
         numerosRegistrados={seguimentos.map((item) => Number(item.numero))}
         salvando={salvando}
       />
+      <ModalRegistrarPosParto isOpen={modalRegistroPosPartoAberto} onClose={() => setModalRegistroPosPartoAberto(false)} onSalvar={handleRegistrarPosParto} salvando={salvandoPosParto} />
+      {modalAlteracaoPosPartoAberto && (
+        <ModalAlterarSituacaoPosParto
+          isOpen
+          onClose={() => setModalAlteracaoPosPartoAberto(false)}
+          onSalvar={handleAlterarSituacaoPosParto}
+          situacaoAtual={posParto.acompanhamento?.situacao}
+          observacaoAtual={posParto.acompanhamento?.observacao || ''}
+          salvando={salvandoPosParto}
+        />
+      )}
     </div>
   );
 }
