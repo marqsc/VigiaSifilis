@@ -21,7 +21,15 @@ export default function ModalRegistrarPosParto({ isOpen, onClose, onSalvar, salv
   const [erro, setErro] = useState('');
 
   function atualizar(campo, valor) {
-    setFormulario((atual) => ({ ...atual, [campo]: valor }));
+    setFormulario((atual) => (
+      campo === 'situacao'
+        ? {
+          ...atual,
+          situacao: valor,
+          destinoEncaminhamento: valor === 'ENCAMINHADO' ? atual.destinoEncaminhamento : '',
+        }
+        : { ...atual, [campo]: valor }
+    ));
     setErro('');
   }
 
@@ -30,7 +38,9 @@ export default function ModalRegistrarPosParto({ isOpen, onClose, onSalvar, salv
     const erros = {};
     if (!formulario.dataEvento) erros.dataEvento = 'Informe a data do evento.';
     if (!SITUACOES.some((item) => item.value === formulario.situacao)) erros.situacao = 'Selecione uma situação.';
-    validarTexto(formulario.destinoEncaminhamento, 3, 150, 'destinoEncaminhamento', erros, formulario.situacao === 'ENCAMINHADO');
+    if (formulario.situacao === 'ENCAMINHADO') {
+      validarTexto(formulario.destinoEncaminhamento, 3, 150, 'destinoEncaminhamento', erros, true);
+    }
     validarTexto(formulario.justificativa, 3, 500, 'justificativa', erros, ['ENCAMINHADO', 'ENCERRADO'].includes(formulario.situacao));
     validarTexto(formulario.observacao, 0, 500, 'observacao', erros);
     if (Object.keys(erros).length) {
@@ -41,7 +51,9 @@ export default function ModalRegistrarPosParto({ isOpen, onClose, onSalvar, salv
     const resultado = await onSalvar({
       dataEvento: formulario.dataEvento,
       situacao: formulario.situacao,
-      ...(formulario.destinoEncaminhamento.trim() ? { destinoEncaminhamento: formulario.destinoEncaminhamento.trim() } : {}),
+      ...(formulario.situacao === 'ENCAMINHADO' && formulario.destinoEncaminhamento.trim()
+        ? { destinoEncaminhamento: formulario.destinoEncaminhamento.trim() }
+        : {}),
       ...(formulario.justificativa.trim() ? { justificativa: formulario.justificativa.trim() } : {}),
       ...(formulario.observacao.trim() ? { observacao: formulario.observacao.trim() } : {}),
     });

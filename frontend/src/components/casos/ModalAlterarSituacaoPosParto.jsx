@@ -10,15 +10,35 @@ const PROXIMAS_SITUACOES = {
   ENCERRADO: [{ value: 'EM_ACOMPANHAMENTO', label: 'Em acompanhamento' }],
 };
 
-export default function ModalAlterarSituacaoPosParto({ isOpen, onClose, onSalvar, situacaoAtual, salvando = false }) {
+export default function ModalAlterarSituacaoPosParto({
+  isOpen,
+  onClose,
+  onSalvar,
+  situacaoAtual,
+  observacaoAtual = '',
+  salvando = false,
+}) {
   const [situacao, setSituacao] = useState('');
   const [destinoEncaminhamento, setDestinoEncaminhamento] = useState('');
   const [justificativa, setJustificativa] = useState('');
-  const [observacao, setObservacao] = useState('');
+  const [observacao, setObservacao] = useState(observacaoAtual);
   const [erro, setErro] = useState('');
   const reabrindo = situacaoAtual === 'ENCERRADO';
 
   function limparErro() { setErro(''); }
+
+  function limparFormulario() {
+    setSituacao('');
+    setDestinoEncaminhamento('');
+    setJustificativa('');
+    setObservacao('');
+    setErro('');
+  }
+
+  function fecharModal() {
+    limparFormulario();
+    onClose();
+  }
 
   async function enviar(event) {
     event.preventDefault();
@@ -33,28 +53,23 @@ export default function ModalAlterarSituacaoPosParto({ isOpen, onClose, onSalvar
     const resultado = await onSalvar({
       situacao,
       justificativa: motivo,
-      ...(destino ? { destinoEncaminhamento: destino } : {}),
-      ...(nota ? { observacao: nota } : {}),
+      ...(situacao === 'ENCAMINHADO' && destino ? { destinoEncaminhamento: destino } : {}),
+      observacao: nota,
     });
     if (resultado?.ok) {
-      setSituacao('');
-      setDestinoEncaminhamento('');
-      setJustificativa('');
-      setObservacao('');
-      setErro('');
-      onClose();
+      fecharModal();
     } else {
       setErro(resultado?.erro || 'Não foi possível alterar a situação. Tente novamente.');
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={reabrindo ? 'Reabrir acompanhamento' : 'Alterar situação'} disableClose={salvando}>
+    <Modal isOpen={isOpen} onClose={fecharModal} title={reabrindo ? 'Reabrir acompanhamento' : 'Alterar situação'} disableClose={salvando}>
       <form className="modal-dose-form" onSubmit={enviar}>
         {erro && <AlertBox variant="error" role="alert">{erro}</AlertBox>}
         <div className="form-group">
           <label className="form-label" htmlFor="pos-parto-nova-situacao">Nova situação *</label>
-          <select id="pos-parto-nova-situacao" className="form-select" value={situacao} onChange={(event) => { setSituacao(event.target.value); limparErro(); }} disabled={salvando} required>
+          <select id="pos-parto-nova-situacao" className="form-select" value={situacao} onChange={(event) => { const proximaSituacao = event.target.value; setSituacao(proximaSituacao); if (proximaSituacao !== 'ENCAMINHADO') setDestinoEncaminhamento(''); limparErro(); }} disabled={salvando} required>
             <option value="">Selecione a situação</option>
             {(PROXIMAS_SITUACOES[situacaoAtual] || []).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
@@ -72,7 +87,7 @@ export default function ModalAlterarSituacaoPosParto({ isOpen, onClose, onSalvar
           <textarea id="pos-parto-alterar-observacao" className="form-textarea" rows="3" maxLength="500" value={observacao} onChange={(event) => { setObservacao(event.target.value); limparErro(); }} disabled={salvando} />
         </div>
         <div className="modal-actions">
-          <Button variant="outline" onClick={onClose} disabled={salvando}>Cancelar</Button>
+          <Button variant="outline" onClick={fecharModal} disabled={salvando}>Cancelar</Button>
           <Button variant="primary" type="submit" disabled={salvando}>{salvando ? 'Salvando...' : reabrindo ? 'Reabrir acompanhamento' : 'Salvar alteração'}</Button>
         </div>
       </form>

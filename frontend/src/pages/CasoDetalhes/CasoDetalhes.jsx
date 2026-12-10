@@ -486,7 +486,16 @@ export default function CasoDetalhes() {
         salvando={salvando}
       />
       <ModalRegistrarPosParto isOpen={modalRegistroPosPartoAberto} onClose={() => setModalRegistroPosPartoAberto(false)} onSalvar={handleRegistrarPosParto} salvando={salvandoPosParto} />
-      <ModalAlterarSituacaoPosParto isOpen={modalAlteracaoPosPartoAberto} onClose={() => setModalAlteracaoPosPartoAberto(false)} onSalvar={handleAlterarSituacaoPosParto} situacaoAtual={posParto.acompanhamento?.situacao} salvando={salvandoPosParto} />
+      {modalAlteracaoPosPartoAberto && (
+        <ModalAlterarSituacaoPosParto
+          isOpen
+          onClose={() => setModalAlteracaoPosPartoAberto(false)}
+          onSalvar={handleAlterarSituacaoPosParto}
+          situacaoAtual={posParto.acompanhamento?.situacao}
+          observacaoAtual={posParto.acompanhamento?.observacao || ''}
+          salvando={salvandoPosParto}
+        />
+      )}
     </div>
   );
 }
