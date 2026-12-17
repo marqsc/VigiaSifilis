@@ -1,0 +1,127 @@
+.ficha-materna {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ficha-materna__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ficha-materna__toolbar-info h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--color-text-title);
+}
+
+.ficha-materna__toolbar-info p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.ficha-materna__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ficha-materna__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.ficha-materna__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ficha-materna__field--full {
+  grid-column: 1 / -1;
+}
+
+.ficha-materna__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.ficha-materna__value {
+  font-size: 0.9375rem;
+  color: var(--color-text-title);
+  word-break: break-word;
+}
+
+.ficha-materna__input,
+.ficha-materna__select,
+.ficha-materna__textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--border-radius-sm);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  color: var(--color-text-title);
+  background: #ffffff;
+}
+
+.ficha-materna__input:focus,
+.ficha-materna__select:focus,
+.ficha-materna__textarea:focus {
+  outline: 2px solid rgba(224, 62, 123, 0.25);
+  border-color: var(--color-primary-pink);
+}
+
+.ficha-materna__input--error {
+  border-color: #dc2626;
+}
+
+.ficha-materna__error {
+  font-size: 0.8125rem;
+  color: #dc2626;
+}
+
+.ficha-materna__note {
+  margin-top: 12px;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.ficha-materna__vdrl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ficha-materna__vdrl-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--border-radius-sm);
+}
+
+.ficha-materna__vdrl-title {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--color-text-title);
+  padding-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .ficha-materna__vdrl-row {
+    grid-template-columns: 1fr;
+  }
+
+  .ficha-materna__vdrl-title {
+    padding-top: 0;
+  }
+}

@@ -22,6 +22,19 @@ export async function getCaso(codigo) {
   return data.caso;
 }
 
+export async function getFichaMaterna(codigo) {
+  const data = await api(`/casos/${codigo}/ficha-materna`);
+  return data.caso;
+}
+
+export async function atualizarFichaMaterna(codigo, payload) {
+  const data = await api(`/casos/${codigo}/ficha-materna`, {
+    method: 'PATCH',
+    body: payload,
+  });
+  return data.caso;
+}
+
 export async function listarDoses(codigo) {
   const data = await api(`/casos/${codigo}/doses`);
   if (!Array.isArray(data?.doses)) {

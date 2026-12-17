@@ -1,12 +1,22 @@
-const { toCaso } = require('../models/caso');
+const { toCaso, CASO_NOTIFICACAO_COLUMN_MAP } = require('../models/caso');
 
 const CASE_SELECT = `
   SELECT c.id, c.codigo, c.paciente_id AS pacienteId,
     c.semanas_gestacionais AS semanasGestacionais,
     c.status_acompanhamento AS statusAcompanhamento,
+    c.numero_notificacao AS numeroNotificacao,
+    c.unidade_notificadora AS unidadeNotificadora,
+    c.equipe_notificadora AS equipeNotificadora,
+    c.data_diagnostico AS dataDiagnostico,
+    c.data_notificacao AS dataNotificacao,
     c.criado_em AS criadoEm, c.atualizado_em AS atualizadoEm,
     p.id AS paciente_id, p.nome AS paciente_nome, p.cpf AS paciente_cpf,
-    p.contato AS paciente_contato, p.criado_em AS paciente_criado_em,
+    p.contato AS paciente_contato, p.data_nascimento AS paciente_data_nascimento,
+    p.nome_mae AS paciente_nome_mae, p.raca_cor AS paciente_raca_cor,
+    p.escolaridade AS paciente_escolaridade, p.bairro AS paciente_bairro,
+    p.logradouro AS paciente_logradouro, p.numero AS paciente_numero,
+    p.complemento AS paciente_complemento, p.zona AS paciente_zona,
+    p.criado_em AS paciente_criado_em,
     p.atualizado_em AS paciente_atualizado_em
   FROM casos c INNER JOIN pacientes p ON p.id = c.paciente_id`;
 
@@ -14,6 +24,12 @@ const CASE_LIST_SELECT = `
   SELECT c.codigo, c.semanas_gestacionais AS semanasGestacionais,
     c.status_acompanhamento AS statusAcompanhamento, p.nome AS pacienteNome
   FROM casos c INNER JOIN pacientes p ON p.id = c.paciente_id`;
+
+const CASO_UPDATABLE_COLUMNS = {
+  semanasGestacionais: 'semanas_gestacionais',
+  statusAcompanhamento: 'status_acompanhamento',
+  ...CASO_NOTIFICACAO_COLUMN_MAP,
+};
 
 function createCasoRepository(pool) {
   async function findById(id) {
@@ -57,13 +73,10 @@ function createCasoRepository(pool) {
       const assignments = [];
       const params = [];
 
-      if (Object.hasOwn(values, 'semanasGestacionais') && values.semanasGestacionais !== undefined) {
-        assignments.push('semanas_gestacionais = ?');
-        params.push(values.semanasGestacionais ?? null);
-      }
-      if (Object.hasOwn(values, 'statusAcompanhamento') && values.statusAcompanhamento !== undefined) {
-        assignments.push('status_acompanhamento = ?');
-        params.push(values.statusAcompanhamento);
+      for (const [field, column] of Object.entries(CASO_UPDATABLE_COLUMNS)) {
+        if (!Object.hasOwn(values, field) || values[field] === undefined) continue;
+        assignments.push(`${column} = ?`);
+        params.push(values[field] ?? null);
       }
       if (!assignments.length) return findById(id);
 
@@ -87,9 +100,43 @@ function mapListedCase(row) {
 
 function mapJoinedCase(row) {
   if (!row) return null;
-  const { paciente_nome: nome, paciente_cpf: cpf, paciente_contato: contato,
-    paciente_criado_em: criadoEm, paciente_atualizado_em: atualizadoEm, ...casoRow } = row;
-  return toCaso({ ...casoRow, paciente: { id: row.paciente_id, nome, cpf, contato, criadoEm, atualizadoEm } });
+  const {
+    paciente_nome: nome,
+    paciente_cpf: cpf,
+    paciente_contato: contato,
+    paciente_data_nascimento: dataNascimento,
+    paciente_nome_mae: nomeMae,
+    paciente_raca_cor: racaCor,
+    paciente_escolaridade: escolaridade,
+    paciente_bairro: bairro,
+    paciente_logradouro: logradouro,
+    paciente_numero: numero,
+    paciente_complemento: complemento,
+    paciente_zona: zona,
+    paciente_criado_em: criadoEm,
+    paciente_atualizado_em: atualizadoEm,
+    ...casoRow
+  } = row;
+  return toCaso({
+    ...casoRow,
+    paciente: {
+      id: row.paciente_id,
+      nome,
+      cpf,
+      contato,
+      dataNascimento,
+      nomeMae,
+      racaCor,
+      escolaridade,
+      bairro,
+      logradouro,
+      numero,
+      complemento,
+      zona,
+      criadoEm,
+      atualizadoEm,
+    },
+  });
 }
 
 module.exports = { createCasoRepository };

@@ -8,14 +8,13 @@ import Tabs from '../../components/common/Tabs';
 import AlertBox from '../../components/common/AlertBox';
 import ModalRegistrarDose from '../../components/casos/ModalRegistrarDose';
 import ModalBuscaAtiva from '../../components/casos/ModalBuscaAtiva';
-import ModalRegistrarSeguimento from '../../components/casos/ModalRegistrarSeguimento';
+import FichaMaterna from '../../components/casos/FichaMaterna';
 import { useAuth } from '../../context/AuthContext';
 import {
   getCaso,
   listarDoses,
   registrarDose,
   registrarBuscaAtiva,
-  salvarSeguimento,
 } from '../../services/casos';
 import { PERFIS } from '../../utils/perfis';
 import { RefreshCw } from 'lucide-react';
@@ -54,13 +53,10 @@ export default function CasoDetalhes() {
   const [erroOperacao, setErroOperacao] = useState('');
   const [sucessoDose, setSucessoDose] = useState('');
   const [sucessoBusca, setSucessoBusca] = useState('');
-  const [sucessoSeguimento, setSucessoSeguimento] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [activeTab, setActiveTab] = useState('resumo');
   const [isModalDoseOpen, setIsModalDoseOpen] = useState(false);
   const [isModalBuscaOpen, setIsModalBuscaOpen] = useState(false);
-  const [isModalSeguimentoOpen, setIsModalSeguimentoOpen] = useState(false);
-  const [atualizandoSeguimento, setAtualizandoSeguimento] = useState(false);
 
   const carregarDoses = useCallback(async () => {
     try {
@@ -142,35 +138,6 @@ export default function CasoDetalhes() {
     }
   }
 
-  async function handleSalvarSeguimento(payload) {
-    setSalvando(true);
-    setErroOperacao('');
-    setSucessoSeguimento('');
-
-    try {
-      const casoAtualizado = await salvarSeguimento(codigoCaso, payload);
-      setCaso(casoAtualizado);
-      setSucessoSeguimento('Dados de seguimento salvos com sucesso.');
-      return true;
-    } catch {
-      return false;
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  async function atualizarSeguimento() {
-    setAtualizandoSeguimento(true);
-    setErroOperacao('');
-    try {
-      setCaso(await getCaso(codigoCaso));
-    } catch {
-      setErroOperacao('Não foi possível atualizar o seguimento. Tente novamente.');
-    } finally {
-      setAtualizandoSeguimento(false);
-    }
-  }
-
   if (carregando) {
     return <p className="case-loading" role="status">Carregando dados do caso…</p>;
   }
@@ -187,10 +154,10 @@ export default function CasoDetalhes() {
 
   const tabs = [
     { id: 'resumo', label: 'Resumo' },
+    { id: 'ficha-materna', label: 'Ficha materna' },
     { id: 'doses', label: 'Doses' },
     { id: 'busca', label: 'Busca ativa' },
     { id: 'pendencias', label: 'Pendências' },
-    { id: 'seguimento', label: 'Seguimento' },
   ];
 
   return (
@@ -243,10 +210,14 @@ export default function CasoDetalhes() {
         </div>
       )}
 
+      {activeTab === 'ficha-materna' && (
+        <FichaMaterna codigo={codigoCaso} onFichaAtualizada={carregarCaso} />
+      )}
+
       {activeTab === 'doses' && (
         <Card padding="lg">
           <div className="card-header-with-action">
-            <div><h2 className="section-title">Eventos de dose</h2><p className="section-subtitle">Registros apresentados conforme retornados pela API.</p></div>
+            <div><h2 className="section-title">Eventos de dose</h2><p className="section-subtitle">Histórico de eventos de doses registrados para este caso.</p></div>
             <div className="card-header-actions">
               <Button variant="outline" size="sm" onClick={carregarDoses} aria-label="Atualizar doses"><RefreshCw size={15} /></Button>
               {podeRegistrarDose && <Button variant="primary" onClick={() => setIsModalDoseOpen(true)}>Registrar dose</Button>}
@@ -299,31 +270,8 @@ export default function CasoDetalhes() {
 
       {activeTab === 'pendencias' && <Pendencias codigo={codigoCaso} />}
 
-      {activeTab === 'seguimento' && (
-        <Card padding="lg">
-          <div className="card-header-with-action">
-            <div><h2 className="section-title">Seguimento</h2></div>
-            <div className="card-header-actions">
-              <Button variant="outline" size="sm" onClick={atualizarSeguimento} disabled={atualizandoSeguimento} aria-label="Atualizar seguimento"><RefreshCw size={15} /></Button>
-              <Button variant="primary" onClick={() => setIsModalSeguimentoOpen(true)}>Registrar seguimento</Button>
-            </div>
-          </div>
-          {sucessoSeguimento && <AlertBox variant="success" role="status">{sucessoSeguimento}</AlertBox>}
-          {seguimentos.length === 0 ? <p className="empty-tab-state">Nenhum exame informado.</p> : (
-            <div className="vdrl-table-container"><table className="vdrl-table"><thead><tr><th>Registro</th><th>Data</th><th>Resultado informado</th></tr></thead><tbody>{seguimentos.map((item) => <tr key={item.id}><td>{item.numero || '—'}</td><td>{item.data || 'Não informado'}</td><td>{item.titulacao || 'Não informado'}</td></tr>)}</tbody></table></div>
-          )}
-        </Card>
-      )}
-
       {podeRegistrarDose && <ModalRegistrarDose isOpen={isModalDoseOpen} onClose={() => setIsModalDoseOpen(false)} onSalvarDose={handleSalvarDose} salvando={salvando} />}
       <ModalBuscaAtiva isOpen={isModalBuscaOpen} onClose={() => setIsModalBuscaOpen(false)} onSalvarBuscaAtiva={handleSalvarBuscaAtiva} salvando={salvando} />
-      <ModalRegistrarSeguimento
-        isOpen={isModalSeguimentoOpen}
-        onClose={() => setIsModalSeguimentoOpen(false)}
-        onSalvarSeguimento={handleSalvarSeguimento}
-        numerosRegistrados={seguimentos.map((item) => Number(item.numero))}
-        salvando={salvando}
-      />
     </div>
   );
 }

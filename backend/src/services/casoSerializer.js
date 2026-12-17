@@ -16,6 +16,28 @@ function formatDateToBr(date) {
   return '';
 }
 
+function formatDateToIso(date) {
+  if (!date) return null;
+  if (typeof date === 'string') {
+    const trimmed = date.trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+    const matchBr = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (matchBr) return `${matchBr[3]}-${matchBr[2]}-${matchBr[1]}`;
+  }
+  if (date instanceof Date && !Number.isNaN(date.getTime())) {
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const year = date.getUTCFullYear();
+    return `${year}-${month}-${day}`;
+  }
+  return null;
+}
+
+function booleanOrNull(val) {
+  if (val === null || val === undefined) return null;
+  return Boolean(val);
+}
+
 function parseDateToIso(dateStr) {
   if (!dateStr || typeof dateStr !== 'string') return null;
   const trimmed = dateStr.trim();
@@ -235,13 +257,131 @@ function serializeCasoCompleto(caso, acompanhamento = null, doses = [], vdrls = 
   };
 }
 
+function serializeFichaMaterna(caso, acompanhamento = null, doses = [], vdrls = [], contatos = []) {
+  const paciente = caso.paciente || {};
+  const acomp = acompanhamento || {};
+
+  const dosesFormatted = doses.map((d) => ({
+    id: d.id,
+    acompanhamentoId: d.acompanhamentoId ?? acomp.id ?? null,
+    situacao: d.situacao,
+    dataPrevista: formatDateToIso(d.dataPrevista),
+    dataAplicada: formatDateToIso(d.dataAplicada),
+    dataInterrupcao: formatDateToIso(d.dataInterrupcao),
+    origemInformacao: d.origemInformacao,
+    observacao: d.observacao || null,
+    registradoPor: d.registradoPor || null,
+    criadoEm: d.criadoEm || null,
+    atualizadoEm: d.atualizadoEm || null,
+  }));
+
+  const vdrlMap = new Map();
+  vdrls.forEach((v) => {
+    vdrlMap.set(v.numeroSequencial, v);
+  });
+
+  const vdrlMensal = [1, 2, 3, 4, 5].map((seq) => {
+    const v = vdrlMap.get(seq);
+    return {
+      numero: seq,
+      data: v?.dataExame ? formatDateToIso(v.dataExame) : null,
+      titulacao: v?.titulacao || null,
+    };
+  });
+
+  const historicoContatos = contatos.map((c) => ({
+    id: c.id,
+    data: formatDateToIso(c.dataContato),
+    tipo: c.tipoContato,
+    profissional: c.profissional,
+    resultado: c.resultado,
+    necessidadeContinuar: Boolean(c.necessidadeContinuar),
+  }));
+
+  return {
+    codigo: caso.codigo,
+    semanasGestacionais: caso.semanasGestacionais ?? null,
+    statusAcompanhamento: caso.statusAcompanhamento || 'Acompanhamento ativo',
+    paciente: {
+      nome: paciente.nome || null,
+      cpf: formatCpfMask(paciente.cpf) || null,
+      dataNascimento: formatDateToIso(paciente.dataNascimento),
+      nomeMae: paciente.nomeMae ?? null,
+      contato: paciente.contato ?? null,
+      racaCor: paciente.racaCor ?? null,
+      escolaridade: paciente.escolaridade ?? null,
+      endereco: {
+        bairro: paciente.bairro ?? null,
+        logradouro: paciente.logradouro ?? null,
+        numero: paciente.numero ?? null,
+        complemento: paciente.complemento ?? null,
+        zona: paciente.zona ?? null,
+      },
+    },
+    notificacao: {
+      numero: caso.numeroNotificacao ?? null,
+      unidadeNotificadora: caso.unidadeNotificadora ?? null,
+      equipeNotificadora: caso.equipeNotificadora ?? null,
+      dataDiagnostico: formatDateToIso(caso.dataDiagnostico),
+      dataNotificacao: formatDateToIso(caso.dataNotificacao),
+    },
+    preNatal: {
+      realizouPreNatal: booleanOrNull(acomp.realizouPreNatal),
+      unidadeEquipe: acomp.unidadeEquipePreNatal ?? null,
+      idadeGestacionalDiagnostico: acomp.idadeGestacionalDiagnostico ?? null,
+    },
+    diagnostico: {
+      classificacaoClinica: acomp.classificacaoClinica ?? null,
+      testeTreponemico: {
+        resultado: acomp.resultadoTesteTreponemico ?? null,
+        tipo: acomp.tipoTesteTreponemico ?? null,
+        data: formatDateToIso(acomp.dataTesteTreponemico),
+      },
+      testeNaoTreponemico: {
+        resultado: acomp.resultadoTesteNaoTreponemico ?? null,
+        titulacao: acomp.titulacaoTesteNaoTreponemico ?? null,
+        data: formatDateToIso(acomp.dataTesteNaoTreponemico),
+      },
+    },
+    parceiro: {
+      convocado: booleanOrNull(acomp.parceiroConvocado),
+      tratado: booleanOrNull(acomp.parceiroTratado),
+      tratadoConcomitante: booleanOrNull(acomp.parceiroTratadoConcomitante),
+      esquemaTratamento: acomp.esquemaTratamentoParceiro ?? null,
+      motivoNaoTratar: acomp.motivoNaoTratarParceiro ?? null,
+    },
+    tratamento: {
+      esquemaPrescrito: acomp.esquemaPrescritoGestante ?? null,
+      medicamento: acomp.medicamento ?? null,
+      doseUnica: {
+        justificativaLesao: booleanOrNull(acomp.justificativaLesaoDoseUnica),
+      },
+      reiniciado: booleanOrNull(acomp.tratamentoReiniciado),
+      justificativaReinicio: acomp.justificativaReinicio ?? null,
+      doses: dosesFormatted,
+    },
+    seguimento: {
+      classificacaoTratamento: acomp.classificacaoTratamento ?? null,
+      vdrlMensal,
+    },
+    buscaAtiva: {
+      necessidadeBuscaAtiva: booleanOrNull(acomp.necessidadeBuscaAtiva),
+      pendenciaDescricao: acomp.pendenciaDescricao ?? null,
+      prazoPendencia: acomp.prazoPendencia ?? null,
+      historicoContatos,
+    },
+  };
+}
+
 module.exports = {
   formatDateToBr,
+  formatDateToIso,
   parseDateToIso,
   booleanToSimNao,
   simNaoToBoolean,
   formatCpfMask,
   serializeCasoCompleto,
+  serializeFichaMaterna,
   IDADE_GESTACIONAL_MAP,
   IDADE_GESTACIONAL_REV,
   CLASSIFICACAO_CLINICA_MAP,

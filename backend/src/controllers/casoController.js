@@ -50,6 +50,25 @@ function createCasoController(casoService) {
         return next(error);
       }
     },
+    async consultarFichaMaterna(request, response, next) {
+      try {
+        const caso = await casoService.consultarFichaMaterna(request.params.codigo.toUpperCase());
+        if (!caso) return response.status(404).json({ erro: 'Caso não encontrado.' });
+        return response.status(200).json({ caso });
+      } catch (error) {
+        return next(error);
+      }
+    },
+    async atualizarFichaMaterna(request, response, next) {
+      try {
+        const codigo = request.params.codigo.toUpperCase();
+        const usuarioId = request.auth?.userId || null;
+        const caso = await casoService.atualizarFichaMaterna(codigo, request.body, usuarioId);
+        return response.status(200).json({ caso });
+      } catch (error) {
+        return next(error);
+      }
+    },
     async cadastrar(request, response, next) {
       try {
         const caso = await casoService.cadastrar(request.body);

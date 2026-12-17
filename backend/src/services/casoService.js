@@ -6,15 +6,18 @@ const { createVdrlSeguimentoRepository } = require('../repositories/vdrlSeguimen
 const { createBuscaAtivaContatoRepository } = require('../repositories/buscaAtivaContatoRepository');
 const {
   serializeCasoCompleto,
+  serializeFichaMaterna,
   parseDateToIso,
   CLASSIFICACAO_TRATAMENTO_REV,
   TIPO_CONTATO_REV,
 } = require('./casoSerializer');
+const { validateFichaMaternaPatch } = require('./fichaMaternaValidator');
 
 class CasoError extends Error {
-  constructor(message, status) {
+  constructor(message, status, campos = null) {
     super(message);
     this.status = status;
+    this.campos = campos;
   }
 }
 
@@ -32,8 +35,8 @@ function validarCpf(cpf) {
   return calculateDigit(9) === digits[9] && calculateDigit(10) === digits[10];
 }
 
-function invalidData(msg = CPF_INVALIDO) {
-  return new CasoError(msg, 400);
+function invalidData(msg = CPF_INVALIDO, campos = null) {
+  return new CasoError(msg, 400, campos);
 }
 
 function normalizePatient(patient, { partial = false } = {}) {
@@ -159,11 +162,7 @@ function createCasoService({ pool, auditoriaService = null }) {
     return acomp;
   }
 
-  async function obterCasoCompleto(codigo, connectionOrPool = pool) {
-    const casoRepo = createCasoRepository(connectionOrPool);
-    const caso = await casoRepo.findByCodigo(codigo);
-    if (!caso) return null;
-
+  async function carregarDadosRelacionados(caso, connectionOrPool = pool) {
     let acompanhamento = null;
     let doses = [];
     let vdrls = [];
@@ -188,6 +187,15 @@ function createCasoService({ pool, auditoriaService = null }) {
       // Se as tabelas de acompanhamento não estiverem disponíveis em mocks de teste simples, ignora
     }
 
+    return { acompanhamento, doses, vdrls, contatos };
+  }
+
+  async function obterCasoCompleto(codigo, connectionOrPool = pool) {
+    const casoRepo = createCasoRepository(connectionOrPool);
+    const caso = await casoRepo.findByCodigo(codigo);
+    if (!caso) return null;
+
+    const { acompanhamento, doses, vdrls, contatos } = await carregarDadosRelacionados(caso, connectionOrPool);
     const serialized = serializeCasoCompleto(caso, acompanhamento, doses, vdrls, contatos);
     return {
       ...caso,
@@ -197,6 +205,15 @@ function createCasoService({ pool, auditoriaService = null }) {
     };
   }
 
+  async function obterFichaMaterna(codigo, connectionOrPool = pool) {
+    const casoRepo = createCasoRepository(connectionOrPool);
+    const caso = await casoRepo.findByCodigo(codigo);
+    if (!caso) return null;
+
+    const { acompanhamento, doses, vdrls, contatos } = await carregarDadosRelacionados(caso, connectionOrPool);
+    return serializeFichaMaterna(caso, acompanhamento, doses, vdrls, contatos);
+  }
+
   return {
     async listar({ limite = 50, offset = 0, codigo, nome } = {}) {
       return casoRepository.list({ limite, offset, codigo, nome });
@@ -204,6 +221,65 @@ function createCasoService({ pool, auditoriaService = null }) {
 
     async consultar(codigo) {
       return obterCasoCompleto(codigo);
+    },
+
+    async consultarFichaMaterna(codigo) {
+      return obterFichaMaterna(codigo);
+    },
+
+    async atualizarFichaMaterna(codigo, input, usuarioId = null) {
+      const {
+        pacienteChanges,
+        casoChanges,
+        acompChanges,
+        vdrlItems,
+        blocosAlterados,
+      } = validateFichaMaternaPatch(input, { validarCpf, createError: invalidData });
+
+      return runTransaction(async (connection) => {
+        const txCasoRepo = createCasoRepository(connection);
+        const caso = await txCasoRepo.findByCodigo(codigo);
+        if (!caso) throw new CasoError('Caso não encontrado.', 404);
+
+        if (Object.keys(pacienteChanges).length > 0) {
+          await createPacienteRepository(connection).update(caso.pacienteId, pacienteChanges);
+        }
+
+        if (Object.keys(casoChanges).length > 0) {
+          await txCasoRepo.update(caso.id, casoChanges);
+        }
+
+        if (Object.keys(acompChanges).length > 0 || vdrlItems.length > 0) {
+          const acomp = await findOrCreateAcompanhamento(connection, caso.id);
+          if (Object.keys(acompChanges).length > 0) {
+            await createAcompanhamentoRepository(connection).update(acomp.id, acompChanges);
+          }
+          if (vdrlItems.length > 0) {
+            const vdrlRepo = createVdrlSeguimentoRepository(connection);
+            for (const item of vdrlItems) {
+              await vdrlRepo.upsert({
+                acompanhamentoId: acomp.id,
+                numeroSequencial: item.numeroSequencial,
+                dataExame: item.dataExame,
+                titulacao: item.titulacao,
+              });
+            }
+          }
+        }
+
+        if (auditoriaService) {
+          await auditoriaService.registrarEvento({
+            usuarioId,
+            entidade: 'casos',
+            entidadeId: caso.id,
+            acao: 'FICHA_MATERNA_ATUALIZADA',
+            detalhes: { casoId: caso.id, blocosAlterados },
+            request: null,
+          });
+        }
+
+        return obterFichaMaterna(codigo, connection);
+      });
     },
 
     async cadastrar(input) {

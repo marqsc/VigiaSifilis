@@ -18,6 +18,8 @@ function createCasoRoutes({ casoController, authenticate, pendenciaController, a
   router.get('/', casoController.listar);
   router.post('/', casoController.cadastrar);
   router.get('/:codigo', casoController.consultar);
+  router.get('/:codigo/ficha-materna', casoController.consultarFichaMaterna);
+  router.patch('/:codigo/ficha-materna', casoController.atualizarFichaMaterna);
   router.patch('/:codigo', casoController.atualizar);
   router.put('/:codigo', casoController.atualizar);
   router.get('/:codigo/doses', casoController.listarDoses);
