@@ -14,10 +14,11 @@ const {
 const { validateFichaMaternaPatch } = require('./fichaMaternaValidator');
 
 class CasoError extends Error {
-  constructor(message, status, campos = null) {
+  constructor(message, status, campos = null, { codigo = null } = {}) {
     super(message);
     this.status = status;
     this.campos = campos;
+    this.codigo = codigo;
   }
 }
 
@@ -70,7 +71,10 @@ function normalizePatient(patient, { partial = false } = {}) {
 
 function normalizeCreate(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalidData();
-  const allowed = new Set(['codigo', 'paciente', 'semanasGestacionais', 'statusAcompanhamento']);
+  const allowed = new Set([
+    'codigo', 'paciente', 'semanasGestacionais', 'statusAcompanhamento',
+    'reutilizarPacienteExistente',
+  ]);
   if (Object.keys(body).some((key) => !allowed.has(key))) throw invalidData();
   if (typeof body.codigo !== 'string') throw invalidData();
   const codigo = body.codigo.trim().toUpperCase();
@@ -87,7 +91,64 @@ function normalizeCreate(body) {
     || !statusAcompanhamento.trim() || statusAcompanhamento.trim().length > 60) {
     throw invalidData();
   }
-  return { codigo, paciente, semanasGestacionais, statusAcompanhamento: statusAcompanhamento.trim() };
+  const reutilizarPacienteExistente = body.reutilizarPacienteExistente ?? false;
+  if (typeof reutilizarPacienteExistente !== 'boolean') throw invalidData();
+  return {
+    codigo,
+    paciente,
+    semanasGestacionais,
+    statusAcompanhamento: statusAcompanhamento.trim(),
+    reutilizarPacienteExistente,
+  };
+}
+
+function serializarPacienteExistente(paciente) {
+  return {
+    nome: paciente.nome,
+    cpf: paciente.cpf,
+    contato: paciente.contato ?? null,
+    dataNascimento: paciente.dataNascimento ?? null,
+    nomeMae: paciente.nomeMae ?? null,
+    racaCor: paciente.racaCor ?? null,
+    escolaridade: paciente.escolaridade ?? null,
+    endereco: {
+      bairro: paciente.bairro ?? null,
+      logradouro: paciente.logradouro ?? null,
+      numero: paciente.numero ?? null,
+      complemento: paciente.complemento ?? null,
+      zona: paciente.zona ?? null,
+    },
+  };
+}
+
+function serializarNovoCaso(caso) {
+  const paciente = caso.paciente || {};
+  return {
+    ...caso,
+    paciente: {
+      nome: paciente.nome ?? null,
+      cpf: paciente.cpf ?? null,
+      contato: paciente.contato ?? null,
+      dataNascimento: parseDateToIso(paciente.dataNascimento),
+      nomeMae: paciente.nomeMae ?? null,
+      racaCor: paciente.racaCor ?? null,
+      escolaridade: paciente.escolaridade ?? null,
+      endereco: {
+        bairro: paciente.bairro ?? null,
+        logradouro: paciente.logradouro ?? null,
+        numero: paciente.numero ?? null,
+        complemento: paciente.complemento ?? null,
+        zona: paciente.zona ?? null,
+      },
+    },
+  };
+}
+
+function solicitarConfirmacaoPaciente(paciente) {
+  return {
+    confirmacaoNecessaria: true,
+    pacienteExistente: serializarPacienteExistente(paciente),
+  };
 }
 
 function normalizeUpdate(body) {
@@ -146,7 +207,9 @@ function createCasoService({ pool, auditoriaService = null }) {
           error.rollbackError = rollbackError;
         }
       }
-      if (isDuplicateEntry(error)) throw new CasoError('O código do caso ou CPF já está cadastrado.', 409);
+      if (isDuplicateEntry(error)) {
+        throw new CasoError('Foi detectado um cadastro duplicado.', 409, null, { codigo: 'DUPLICADO_BANCO' });
+      }
       throw error;
     } finally {
       connection.release();
@@ -284,16 +347,51 @@ function createCasoService({ pool, auditoriaService = null }) {
 
     async cadastrar(input) {
       const values = normalizeCreate(input);
-      return runTransaction(async (connection) => {
-        const paciente = await createPacienteRepository(connection).create(values.paciente);
-        const caso = await createCasoRepository(connection).create({
-          codigo: values.codigo,
-          pacienteId: paciente.id,
-          semanasGestacionais: values.semanasGestacionais,
-          statusAcompanhamento: values.statusAcompanhamento,
+      let caso;
+      try {
+        caso = await runTransaction(async (connection) => {
+          const pacienteRepo = createPacienteRepository(connection);
+          const casoRepo = createCasoRepository(connection);
+          if (await casoRepo.findByCodigo(values.codigo)) {
+            throw new CasoError('Já existe um caso com este código.', 409, null, { codigo: 'CASO_CODIGO_DUPLICADO' });
+          }
+
+          let paciente = await pacienteRepo.findByCpf(values.paciente.cpf);
+          if (paciente && !values.reutilizarPacienteExistente) {
+            return solicitarConfirmacaoPaciente(paciente);
+          }
+          if (!paciente && values.reutilizarPacienteExistente) {
+            throw new CasoError(
+              'O cadastro da paciente não foi localizado. Confira os dados e tente novamente.',
+              409,
+              null,
+              { codigo: 'PACIENTE_NAO_ENCONTRADO' },
+            );
+          }
+          if (!paciente) paciente = await pacienteRepo.create(values.paciente);
+
+          const caso = await casoRepo.create({
+            codigo: values.codigo,
+            pacienteId: paciente.id,
+            semanasGestacionais: values.semanasGestacionais,
+            statusAcompanhamento: values.statusAcompanhamento,
+          });
+          return serializarNovoCaso(caso);
         });
-        return caso;
-      });
+      } catch (error) {
+        if (error.codigo !== 'DUPLICADO_BANCO') throw error;
+        const casoExistente = await casoRepository.findByCodigo(values.codigo);
+        if (casoExistente) {
+          throw new CasoError('Já existe um caso com este código.', 409, null, { codigo: 'CASO_CODIGO_DUPLICADO' });
+        }
+        const paciente = await createPacienteRepository(pool).findByCpf(values.paciente.cpf);
+        if (paciente && !values.reutilizarPacienteExistente) return solicitarConfirmacaoPaciente(paciente);
+        if (paciente && values.reutilizarPacienteExistente) {
+          return this.cadastrar({ ...input, reutilizarPacienteExistente: true });
+        }
+        throw error;
+      }
+      return caso;
     },
 
     async atualizar(codigo, input) {

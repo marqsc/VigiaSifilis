@@ -71,9 +71,21 @@ function createCasoController(casoService) {
     },
     async cadastrar(request, response, next) {
       try {
-        const caso = await casoService.cadastrar(request.body);
-        return response.status(201).json({ caso });
+        const resultado = await casoService.cadastrar(request.body);
+        if (resultado.confirmacaoNecessaria) {
+          return response.status(200).json({
+            confirmacaoNecessaria: true,
+            pacienteExistente: resultado.pacienteExistente,
+          });
+        }
+        return response.status(201).json({ caso: resultado });
       } catch (error) {
+        if (error.status === 409 && error.codigo) {
+          return response.status(409).json({
+            erro: error.message,
+            codigo: error.codigo,
+          });
+        }
         return next(error);
       }
     },

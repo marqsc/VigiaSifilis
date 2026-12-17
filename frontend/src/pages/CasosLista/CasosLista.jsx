@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, RefreshCw, Search, Users } from 'lucide-react';
+import { ArrowRight, Plus, RefreshCw, Search, Users } from 'lucide-react';
 import { listarCasos } from '../../services/casos';
 import './CasosLista.css';
 
@@ -62,16 +62,22 @@ export default function CasosLista() {
             Pesquise pelo código do caso ou pelo nome da paciente.
           </p>
         </div>
-        <button
-          className="casos-lista__refresh"
-          type="button"
-          onClick={carregarCasos}
-          disabled={carregando}
-          aria-label="Atualizar lista de casos"
-        >
-          <RefreshCw size={17} aria-hidden="true" />
-          <span>Atualizar</span>
-        </button>
+        <div className="casos-lista__header-actions">
+          <button
+            className="casos-lista__refresh"
+            type="button"
+            onClick={carregarCasos}
+            disabled={carregando}
+            aria-label="Atualizar lista de casos"
+          >
+            <RefreshCw size={17} aria-hidden="true" />
+            <span>Atualizar</span>
+          </button>
+          <Link className="casos-lista__create" to="/novo-caso">
+            <Plus size={17} aria-hidden="true" />
+            <span>Novo caso</span>
+          </Link>
+        </div>
       </header>
 
       <div className="casos-lista__search">

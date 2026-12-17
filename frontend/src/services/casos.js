@@ -22,6 +22,14 @@ export async function getCaso(codigo) {
   return data.caso;
 }
 
+export async function criarCaso(payload) {
+  const data = await api('/casos', {
+    method: 'POST',
+    body: payload,
+  });
+  return data;
+}
+
 export async function getFichaMaterna(codigo) {
   const data = await api(`/casos/${codigo}/ficha-materna`);
   return data.caso;

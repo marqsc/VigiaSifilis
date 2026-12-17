@@ -10,6 +10,13 @@
   margin-bottom: 26px;
 }
 
+.casos-lista__header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+}
+
 .casos-lista__eyebrow {
   color: var(--color-primary-pink);
   font-size: 0.8125rem;
@@ -46,6 +53,27 @@
 .casos-lista__refresh:disabled {
   cursor: wait;
   opacity: 0.6;
+}
+
+.casos-lista__create {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--color-primary-pink);
+  border-radius: var(--border-radius-md);
+  background: var(--color-primary-pink);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.casos-lista__create:hover {
+  border-color: var(--color-primary-pink-hover);
+  background: var(--color-primary-pink-hover);
 }
 
 .casos-lista__search {
@@ -256,6 +284,14 @@
 @media (max-width: 600px) {
   .casos-lista__header {
     flex-direction: column;
+  }
+
+  .casos-lista__header-actions {
+    width: 100%;
+  }
+
+  .casos-lista__header-actions > * {
+    flex: 1;
   }
 
   .casos-lista__search {

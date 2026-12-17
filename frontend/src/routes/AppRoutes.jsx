@@ -3,6 +3,7 @@ import Pendencias from "../components/pendencias/Pendencias";
 import AppLayout from "../components/layout/AppLayout";
 import CasosLista from "../pages/CasosLista/CasosLista";
 import CasoDetalhes from "../pages/CasoDetalhes/CasoDetalhes";
+import NovoCaso from "../pages/NovoCaso/NovoCaso";
 import Administracao from "../pages/Administracao/Administracao";
 import UsuarioForm from "../pages/Administracao/UsuarioForm";
 import Login from "../pages/Login/Login";
@@ -53,7 +54,7 @@ export default function AppRoutes() {
           element={
             <RequireAuth>
               <AppLayout>
-                <Navigate to="/casos" replace />
+                <NovoCaso />
               </AppLayout>
             </RequireAuth>
           }
