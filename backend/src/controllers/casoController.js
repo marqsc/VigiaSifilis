@@ -31,6 +31,23 @@ function parseListQuery(query) {
 }
 
 function createCasoController(casoService) {
+  function enveloparFicha(ficha) {
+    const { codigo, semanasGestacionais, statusAcompanhamento, paciente, atualizadoEm, ...grupos } = ficha;
+    return {
+      caso: { codigo, semanasGestacionais, statusAcompanhamento },
+      paciente,
+      ficha: {
+        casoCodigo: codigo,
+        ...grupos,
+        referencias: {
+          doses: `/api/casos/${encodeURIComponent(codigo)}/doses`,
+          vdrl: `/api/casos/${encodeURIComponent(codigo)}/ficha-materna`,
+          buscaAtiva: `/api/casos/${encodeURIComponent(codigo)}`,
+        },
+        atualizadoEm: atualizadoEm ?? null,
+      },
+    };
+  }
   return {
     async listar(request, response, next) {
       const query = parseListQuery(request.query);
@@ -54,7 +71,7 @@ function createCasoController(casoService) {
       try {
         const caso = await casoService.consultarFichaMaterna(request.params.codigo.toUpperCase());
         if (!caso) return response.status(404).json({ erro: 'Caso não encontrado.' });
-        return response.status(200).json({ caso });
+        return response.status(200).json(enveloparFicha(caso));
       } catch (error) {
         return next(error);
       }
@@ -64,7 +81,7 @@ function createCasoController(casoService) {
         const codigo = request.params.codigo.toUpperCase();
         const usuarioId = request.auth?.userId || null;
         const caso = await casoService.atualizarFichaMaterna(codigo, request.body, usuarioId);
-        return response.status(200).json({ caso });
+        return response.status(200).json(enveloparFicha(caso));
       } catch (error) {
         return next(error);
       }

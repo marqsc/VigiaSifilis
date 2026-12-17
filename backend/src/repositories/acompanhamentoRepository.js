@@ -1,7 +1,9 @@
 const { toAcompanhamento, ACOMPANHAMENTO_FIELDS, ACOMPANHAMENTO_WRITABLE_FIELDS } = require('../models/acompanhamento');
 
 const COLUMNS = Object.values(ACOMPANHAMENTO_FIELDS);
-const SELECT = `SELECT id, ${COLUMNS.join(', ')} FROM acompanhamentos`;
+const SELECT = `SELECT a.id, ${COLUMNS.map((column) => `a.${column}`).join(', ')},
+  u.nome AS unidadePreNatalNome, u.ativa AS unidadePreNatalAtiva
+  FROM acompanhamentos a LEFT JOIN unidades_saude u ON u.id = a.unidade_pre_natal_id`;
 
 function createAcompanhamentoRepository(pool) {
   return {

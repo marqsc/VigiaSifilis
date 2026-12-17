@@ -52,7 +52,7 @@ export default function AppRoutes() {
         <Route
           path="/novo-caso"
           element={
-            <RequireAuth>
+            <RequireAuth perfis={[PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA]}>
               <AppLayout>
                 <NovoCaso />
               </AppLayout>

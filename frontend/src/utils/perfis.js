@@ -13,3 +13,7 @@ export const PERFIL_LABEL = {
 export function podeAcessarPendencias(perfil) {
   return perfil === PERFIS.ADMINISTRADOR || perfil === PERFIS.VIGILANCIA;
 }
+
+export function podeCadastrarCasos(perfil) {
+  return perfil === PERFIS.ADMINISTRADOR || perfil === PERFIS.VIGILANCIA;
+}

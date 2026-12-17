@@ -6,6 +6,8 @@ const CASE_SELECT = `
     c.status_acompanhamento AS statusAcompanhamento,
     c.numero_notificacao AS numeroNotificacao,
     c.unidade_notificadora AS unidadeNotificadora,
+    c.unidade_notificadora_id AS unidadeNotificadoraId,
+    un.nome AS unidadeNotificadoraNome, un.ativa AS unidadeNotificadoraAtiva,
     c.equipe_notificadora AS equipeNotificadora,
     c.data_diagnostico AS dataDiagnostico,
     c.data_notificacao AS dataNotificacao,
@@ -18,7 +20,8 @@ const CASE_SELECT = `
     p.complemento AS paciente_complemento, p.zona AS paciente_zona,
     p.criado_em AS paciente_criado_em,
     p.atualizado_em AS paciente_atualizado_em
-  FROM casos c INNER JOIN pacientes p ON p.id = c.paciente_id`;
+  FROM casos c INNER JOIN pacientes p ON p.id = c.paciente_id
+  LEFT JOIN unidades_saude un ON un.id = c.unidade_notificadora_id`;
 
 const CASE_LIST_SELECT = `
   SELECT c.codigo, c.semanas_gestacionais AS semanasGestacionais,

@@ -83,7 +83,7 @@ function normalizeCreate(body) {
   const paciente = normalizePatient(body.paciente);
   const semanasGestacionais = body.semanasGestacionais ?? null;
   if (semanasGestacionais !== null
-    && (!Number.isInteger(semanasGestacionais) || semanasGestacionais < 1 || semanasGestacionais > 42)) {
+    && (!Number.isInteger(semanasGestacionais) || semanasGestacionais < 0 || semanasGestacionais > 42)) {
     throw invalidData();
   }
   const statusAcompanhamento = body.statusAcompanhamento ?? 'Acompanhamento ativo';
@@ -160,7 +160,7 @@ function normalizeUpdate(body) {
   if (Object.hasOwn(body, 'paciente')) changes.paciente = normalizePatient(body.paciente, { partial: true });
   if (Object.hasOwn(body, 'semanasGestacionais')) {
     if (body.semanasGestacionais !== null
-      && (!Number.isInteger(body.semanasGestacionais) || body.semanasGestacionais < 1 || body.semanasGestacionais > 42)) {
+      && (!Number.isInteger(body.semanasGestacionais) || body.semanasGestacionais < 0 || body.semanasGestacionais > 42)) {
       throw invalidData();
     }
     changes.semanasGestacionais = body.semanasGestacionais;
@@ -303,6 +303,19 @@ function createCasoService({ pool, auditoriaService = null }) {
         const txCasoRepo = createCasoRepository(connection);
         const caso = await txCasoRepo.findByCodigo(codigo);
         if (!caso) throw new CasoError('Caso não encontrado.', 404);
+        const txAcompanhamentoRepo = createAcompanhamentoRepository(connection);
+        const acompanhamentoAtual = await txAcompanhamentoRepo.findByCasoId(caso.id);
+        const unidades = [
+          ['unidadeNotificadoraId', casoChanges.unidadeNotificadoraId, caso.unidadeNotificadoraId, 'notificacao.unidadeNotificadoraId'],
+          ['unidadePreNatalId', acompChanges.unidadePreNatalId, acompanhamentoAtual?.unidadePreNatalId, 'preNatal.unidadePreNatalId'],
+        ];
+        for (const [field, unidadeId, unidadeAtualId, path] of unidades) {
+          if (unidadeId === undefined || unidadeId === null) continue;
+          const [rows] = await connection.execute('SELECT id, ativa FROM unidades_saude WHERE id = ? LIMIT 1', [unidadeId]);
+          if (!rows[0] || (!rows[0].ativa && Number(unidadeAtualId) !== unidadeId)) {
+            throw invalidData('Dados da ficha materna inválidos.', { [path]: 'Selecione uma unidade ativa.' });
+          }
+        }
 
         if (Object.keys(pacienteChanges).length > 0) {
           await createPacienteRepository(connection).update(caso.pacienteId, pacienteChanges);
@@ -376,6 +389,7 @@ function createCasoService({ pool, auditoriaService = null }) {
             semanasGestacionais: values.semanasGestacionais,
             statusAcompanhamento: values.statusAcompanhamento,
           });
+          await createAcompanhamentoRepository(connection).create({ casoId: caso.id });
           return serializarNovoCaso(caso);
         });
       } catch (error) {

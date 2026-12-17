@@ -3,6 +3,7 @@ import Card from '../common/Card';
 import Button from '../common/Button';
 import AlertBox from '../common/AlertBox';
 import { getFichaMaterna, atualizarFichaMaterna } from '../../services/casos';
+import { api } from '../../services/api';
 import './FichaMaterna.css';
 
 const RACA_COR_OPCOES = [
@@ -100,6 +101,18 @@ function textOrNull(val) {
   return trimmed || null;
 }
 
+function montarOpcoesUnidade(unidades, idAtual, nomeAtual) {
+  const opcoes = unidades.map((unidade) => ({ value: String(unidade.id), label: unidade.nome }));
+  if (idAtual && !opcoes.some((opcao) => opcao.value === String(idAtual))) {
+    opcoes.unshift({
+      value: String(idAtual),
+      label: `${nomeAtual || `Unidade #${idAtual}`} (vínculo histórico)`,
+      disabled: true,
+    });
+  }
+  return opcoes;
+}
+
 function criarFormDeFicha(ficha) {
   const pac = ficha?.paciente || {};
   const end = pac.endereco || {};
@@ -134,14 +147,15 @@ function criarFormDeFicha(ficha) {
     },
     notificacao: {
       numero: notif.numero || '',
-      unidadeNotificadora: notif.unidadeNotificadora || '',
+      unidadeNotificadoraId: notif.unidadeNotificadoraId ? String(notif.unidadeNotificadoraId) : '',
       equipeNotificadora: notif.equipeNotificadora || '',
       dataDiagnostico: notif.dataDiagnostico || '',
       dataNotificacao: notif.dataNotificacao || '',
     },
     preNatal: {
       realizouPreNatal: boolToSelect(pre.realizouPreNatal),
-      unidadeEquipe: pre.unidadeEquipe || '',
+      unidadePreNatalId: pre.unidadePreNatalId ? String(pre.unidadePreNatalId) : '',
+      equipePreNatal: pre.equipePreNatal || '',
       idadeGestacionalDiagnostico: pre.idadeGestacionalDiagnostico || '',
     },
     diagnostico: {
@@ -199,12 +213,6 @@ function validarFormularioLocal(form) {
       erros['paciente.dataNascimento'] = 'A data de nascimento não pode ser futura.';
     }
   }
-  if (form.semanasGestacionais !== '') {
-    const sg = Number(form.semanasGestacionais);
-    if (!Number.isInteger(sg) || sg < 1 || sg > 42) {
-      erros.semanasGestacionais = 'Informe um número inteiro entre 1 e 42.';
-    }
-  }
   form.seguimento.vdrlMensal.forEach((item, idx) => {
     const temData = Boolean(item.data.trim());
     const temTit = Boolean(item.titulacao.trim());
@@ -225,8 +233,6 @@ function montarPayload(form) {
     }));
 
   return {
-    semanasGestacionais: form.semanasGestacionais === '' ? null : Number(form.semanasGestacionais),
-    statusAcompanhamento: form.statusAcompanhamento.trim() || 'Acompanhamento ativo',
     paciente: {
       nome: form.paciente.nome.trim(),
       cpf: form.paciente.cpf.trim(),
@@ -245,14 +251,15 @@ function montarPayload(form) {
     },
     notificacao: {
       numero: textOrNull(form.notificacao.numero),
-      unidadeNotificadora: textOrNull(form.notificacao.unidadeNotificadora),
+      unidadeNotificadoraId: form.notificacao.unidadeNotificadoraId ? Number(form.notificacao.unidadeNotificadoraId) : null,
       equipeNotificadora: textOrNull(form.notificacao.equipeNotificadora),
       dataDiagnostico: textOrNull(form.notificacao.dataDiagnostico),
       dataNotificacao: textOrNull(form.notificacao.dataNotificacao),
     },
     preNatal: {
       realizouPreNatal: selectToBool(form.preNatal.realizouPreNatal),
-      unidadeEquipe: textOrNull(form.preNatal.unidadeEquipe),
+      unidadePreNatalId: form.preNatal.unidadePreNatalId ? Number(form.preNatal.unidadePreNatalId) : null,
+      equipePreNatal: textOrNull(form.preNatal.equipePreNatal),
       idadeGestacionalDiagnostico: textOrNull(form.preNatal.idadeGestacionalDiagnostico),
     },
     diagnostico: {
@@ -329,7 +336,7 @@ function CampoSelect({ label, id, value, onChange, opcoes, erro, placeholder = '
       >
         <option value="">{placeholder}</option>
         {opcoes.map((opt) => (
-          <option key={opt.value} value={opt.value}>{opt.label}</option>
+          <option key={opt.value} value={opt.value} disabled={opt.disabled}>{opt.label}</option>
         ))}
       </select>
       {erro && <span className="ficha-materna__error">{erro}</span>}
@@ -352,6 +359,8 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
   const [erroSalvar, setErroSalvar] = useState('');
   const [errosCampos, setErrosCampos] = useState({});
   const [sucesso, setSucesso] = useState('');
+  const [unidades, setUnidades] = useState([]);
+  const [erroUnidades, setErroUnidades] = useState('');
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -371,6 +380,14 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
     const timerId = window.setTimeout(carregar, 0);
     return () => window.clearTimeout(timerId);
   }, [carregar]);
+
+  useEffect(() => {
+    let ativa = true;
+    api('/unidades?ativas=true')
+      .then((data) => { if (ativa) setUnidades(Array.isArray(data?.unidades) ? data.unidades : []); })
+      .catch(() => { if (ativa) setErroUnidades('Não foi possível carregar as unidades ativas.'); });
+    return () => { ativa = false; };
+  }, []);
 
   function iniciarEdicao() {
     setForm(criarFormDeFicha(ficha));
@@ -464,6 +481,8 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
   const parc = ficha.parceiro || {};
   const trat = ficha.tratamento || {};
   const seg = ficha.seguimento || {};
+  const unidadesNotificacao = montarOpcoesUnidade(unidades, notif.unidadeNotificadoraId, notif.unidadeNotificadoraNome);
+  const unidadesPreNatal = montarOpcoesUnidade(unidades, pre.unidadePreNatalId, pre.unidadePreNatalNome);
 
   return (
     <form className="ficha-materna" onSubmit={handleSalvar} noValidate>
@@ -479,7 +498,7 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
             ) : (
               <>
                 <Button type="button" variant="outline" onClick={cancelarEdicao} disabled={salvando}>Cancelar</Button>
-                <Button type="submit" variant="primary" disabled={salvando}>
+                <Button type="submit" variant="primary" disabled={salvando || Boolean(erroUnidades)}>
                   {salvando ? 'Salvando…' : 'Salvar alterações'}
                 </Button>
               </>
@@ -490,6 +509,7 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
 
       {sucesso && <AlertBox variant="success" role="status">{sucesso}</AlertBox>}
       {erroSalvar && <AlertBox variant="error" role="alert">{erroSalvar}</AlertBox>}
+      {erroUnidades && editando && <AlertBox variant="error" role="alert">{erroUnidades} Atualize a tela para tentar novamente.</AlertBox>}
 
       {/* 1. Identificação */}
       <Card padding="lg">
@@ -520,8 +540,8 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
             <CampoTexto id="pac-tel" label="Telefone" value={form.paciente.contato} onChange={(v) => atualizarCampo('paciente.contato', v)} erro={errosCampos['paciente.contato']} maxLength={30} />
             <CampoSelect id="pac-raca" label="Raça/cor" value={form.paciente.racaCor} onChange={(v) => atualizarCampo('paciente.racaCor', v)} opcoes={RACA_COR_OPCOES} erro={errosCampos['paciente.racaCor']} />
             <CampoSelect id="pac-esc" label="Escolaridade" value={form.paciente.escolaridade} onChange={(v) => atualizarCampo('paciente.escolaridade', v)} opcoes={ESCOLARIDADE_OPCOES} erro={errosCampos['paciente.escolaridade']} />
-            <CampoTexto id="caso-sg" label="Semanas gestacionais (1–42)" type="number" value={form.semanasGestacionais} onChange={(v) => atualizarCampo('semanasGestacionais', v)} erro={errosCampos.semanasGestacionais} />
-            <CampoTexto id="caso-status" label="Status do acompanhamento" value={form.statusAcompanhamento} onChange={(v) => atualizarCampo('statusAcompanhamento', v)} erro={errosCampos.statusAcompanhamento} maxLength={60} />
+            <CampoLeitura label="Semanas gestacionais" valor={ficha.semanasGestacionais} />
+            <CampoLeitura label="Status do acompanhamento" valor={ficha.statusAcompanhamento} />
             <CampoTexto id="end-bairro" label="Bairro" value={form.paciente.endereco.bairro} onChange={(v) => atualizarCampo('paciente.endereco.bairro', v)} erro={errosCampos['paciente.endereco.bairro']} maxLength={120} />
             <CampoTexto id="end-logr" label="Logradouro" value={form.paciente.endereco.logradouro} onChange={(v) => atualizarCampo('paciente.endereco.logradouro', v)} erro={errosCampos['paciente.endereco.logradouro']} maxLength={150} />
             <CampoTexto id="end-num" label="Número" value={form.paciente.endereco.numero} onChange={(v) => atualizarCampo('paciente.endereco.numero', v)} erro={errosCampos['paciente.endereco.numero']} maxLength={20} />
@@ -537,7 +557,7 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
         {!editando ? (
           <div className="ficha-materna__grid">
             <CampoLeitura label="Número da notificação" valor={notif.numero} />
-            <CampoLeitura label="Unidade notificadora" valor={notif.unidadeNotificadora} />
+            <CampoLeitura label="Unidade notificadora" valor={notif.unidadeNotificadoraNome || (notif.unidadeNotificadoraId ? `Unidade #${notif.unidadeNotificadoraId}` : '')} />
             <CampoLeitura label="Equipe notificadora" valor={notif.equipeNotificadora} />
             <CampoLeitura label="Data do diagnóstico" valor={formatarDataIso(notif.dataDiagnostico)} />
             <CampoLeitura label="Data da notificação" valor={formatarDataIso(notif.dataNotificacao)} />
@@ -545,7 +565,7 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
         ) : (
           <div className="ficha-materna__grid">
             <CampoTexto id="notif-num" label="Número da notificação" value={form.notificacao.numero} onChange={(v) => atualizarCampo('notificacao.numero', v)} erro={errosCampos['notificacao.numero']} maxLength={40} />
-            <CampoTexto id="notif-unid" label="Unidade notificadora" value={form.notificacao.unidadeNotificadora} onChange={(v) => atualizarCampo('notificacao.unidadeNotificadora', v)} erro={errosCampos['notificacao.unidadeNotificadora']} maxLength={150} />
+            <CampoSelect id="notif-unid" label="Unidade notificadora" value={form.notificacao.unidadeNotificadoraId} onChange={(v) => atualizarCampo('notificacao.unidadeNotificadoraId', v)} opcoes={unidadesNotificacao} erro={errosCampos['notificacao.unidadeNotificadoraId']} />
             <CampoTexto id="notif-eq" label="Equipe notificadora" value={form.notificacao.equipeNotificadora} onChange={(v) => atualizarCampo('notificacao.equipeNotificadora', v)} erro={errosCampos['notificacao.equipeNotificadora']} maxLength={150} />
             <CampoTexto id="notif-diag" label="Data do diagnóstico" type="date" value={form.notificacao.dataDiagnostico} onChange={(v) => atualizarCampo('notificacao.dataDiagnostico', v)} erro={errosCampos['notificacao.dataDiagnostico']} />
             <CampoTexto id="notif-data" label="Data da notificação" type="date" value={form.notificacao.dataNotificacao} onChange={(v) => atualizarCampo('notificacao.dataNotificacao', v)} erro={errosCampos['notificacao.dataNotificacao']} />
@@ -559,13 +579,15 @@ export default function FichaMaterna({ codigo, onFichaAtualizada }) {
         {!editando ? (
           <div className="ficha-materna__grid">
             <CampoLeitura label="Realizou pré-natal?" valor={formatarBoolean(pre.realizouPreNatal)} />
-            <CampoLeitura label="Unidade / equipe do pré-natal" valor={pre.unidadeEquipe} />
+            <CampoLeitura label="Unidade do pré-natal" valor={pre.unidadePreNatalNome || (pre.unidadePreNatalId ? `Unidade #${pre.unidadePreNatalId}` : '')} />
+            <CampoLeitura label="Equipe do pré-natal" valor={pre.equipePreNatal} />
             <CampoLeitura label="Idade gestacional no diagnóstico" valor={labelDeOpcao(IDADE_GESTACIONAL_OPCOES, pre.idadeGestacionalDiagnostico)} />
           </div>
         ) : (
           <div className="ficha-materna__grid">
             <CampoSelect id="pre-realizou" label="Realizou pré-natal?" value={form.preNatal.realizouPreNatal} onChange={(v) => atualizarCampo('preNatal.realizouPreNatal', v)} opcoes={OPCOES_SIM_NAO} erro={errosCampos['preNatal.realizouPreNatal']} />
-            <CampoTexto id="pre-unid" label="Unidade / equipe do pré-natal" value={form.preNatal.unidadeEquipe} onChange={(v) => atualizarCampo('preNatal.unidadeEquipe', v)} erro={errosCampos['preNatal.unidadeEquipe']} maxLength={150} />
+            <CampoSelect id="pre-unid" label="Unidade do pré-natal" value={form.preNatal.unidadePreNatalId} onChange={(v) => atualizarCampo('preNatal.unidadePreNatalId', v)} opcoes={unidadesPreNatal} erro={errosCampos['preNatal.unidadePreNatalId']} />
+            <CampoTexto id="pre-eq" label="Equipe do pré-natal" value={form.preNatal.equipePreNatal} onChange={(v) => atualizarCampo('preNatal.equipePreNatal', v)} erro={errosCampos['preNatal.equipePreNatal']} maxLength={150} />
             <CampoSelect id="pre-ig" label="Idade gestacional no diagnóstico" value={form.preNatal.idadeGestacionalDiagnostico} onChange={(v) => atualizarCampo('preNatal.idadeGestacionalDiagnostico', v)} opcoes={IDADE_GESTACIONAL_OPCOES} erro={errosCampos['preNatal.idadeGestacionalDiagnostico']} />
           </div>
         )}

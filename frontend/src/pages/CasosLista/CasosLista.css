@@ -50,6 +50,13 @@
   font-weight: 600;
 }
 
+.casos-lista__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .casos-lista__refresh:disabled {
   cursor: wait;
   opacity: 0.6;
@@ -286,12 +293,9 @@
     flex-direction: column;
   }
 
-  .casos-lista__header-actions {
+  .casos-lista__actions {
     width: 100%;
-  }
-
-  .casos-lista__header-actions > * {
-    flex: 1;
+    justify-content: flex-start;
   }
 
   .casos-lista__search {

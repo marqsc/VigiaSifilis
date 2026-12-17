@@ -129,6 +129,9 @@ function createPool() {
           semanasGestacionais: caso.semanas_gestacionais, statusAcompanhamento: caso.status_acompanhamento,
           numeroNotificacao: caso.numero_notificacao ?? null,
           unidadeNotificadora: caso.unidade_notificadora ?? null,
+          unidadeNotificadoraId: caso.unidade_notificadora_id ?? null,
+          unidadeNotificadoraNome: null,
+          unidadeNotificadoraAtiva: null,
           equipeNotificadora: caso.equipe_notificadora ?? null,
           dataDiagnostico: caso.data_diagnostico ?? null,
           dataNotificacao: caso.data_notificacao ?? null,
@@ -151,6 +154,12 @@ function createPool() {
     }
 
     // Acompanhamentos
+    if (normalizedSql.startsWith('SELECT a.id,') && normalizedSql.includes('FROM acompanhamentos a LEFT JOIN unidades_saude')) {
+      const found = normalizedSql.includes('WHERE a.caso_id =')
+        ? state.acompanhamentos.find((a) => a.caso_id === params[0])
+        : state.acompanhamentos.find((a) => a.id === params[0]);
+      return [[found ? { ...found, unidade_pre_natal_id: found.unidade_pre_natal_id ?? null, unidadePreNatalNome: null, unidadePreNatalAtiva: null } : undefined].filter(Boolean)];
+    }
     if (normalizedSql.startsWith('SELECT id,') && normalizedSql.includes('FROM acompanhamentos WHERE caso_id =')) {
       const found = state.acompanhamentos.find((a) => a.caso_id === params[0]);
       return [[found].filter(Boolean)];
@@ -297,7 +306,7 @@ async function request(app, path, { perfil, ...options } = {}) {
   }
 }
 
-function jsonOptions(method, body, perfil = 'PROFISSIONAL_UNIDADE') {
+function jsonOptions(method, body, perfil = 'ADMINISTRADOR') {
   return { method, perfil, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
 }
 
@@ -334,6 +343,34 @@ test('casos can be created, listed, consulted and updated', async () => {
   assert.equal(caso.paciente.nome, 'Nome atualizado');
   assert.equal(caso.semanasGestacionais, 30);
   assert.equal(caso.paciente.cpf, '52998224725');
+});
+
+test('criação e atualização aceitam zero semanas apenas para perfis autorizados', async () => {
+  const { app } = createTestApp();
+  const criadoPorAdmin = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-ZERO', paciente: validPatient, semanasGestacionais: 0,
+  }, 'ADMINISTRADOR'));
+  assert.equal(criadoPorAdmin.status, 201);
+  assert.equal((await criadoPorAdmin.json()).caso.semanasGestacionais, 0);
+
+  const criadoPorVigilancia = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-ZERO-VIG',
+    paciente: { nome: 'Paciente de vigilância', cpf: '111.444.777-35', contato: null },
+    semanasGestacionais: 0,
+  }, 'VIGILANCIA_EPIDEMIOLOGICA'));
+  assert.equal(criadoPorVigilancia.status, 201);
+
+  const atualizado = await request(app, '/api/casos/VS-ZERO', jsonOptions('PATCH', {
+    semanasGestacionais: 0,
+  }, 'ADMINISTRADOR'));
+  assert.equal(atualizado.status, 200);
+  assert.equal((await atualizado.json()).caso.semanasGestacionais, 0);
+
+  const profissional = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-PROF-NEGADO', paciente: validPatient, semanasGestacionais: 0,
+  }, 'PROFISSIONAL_UNIDADE'));
+  assert.equal(profissional.status, 403);
+  assert.deepEqual(await profissional.json(), { erro: 'Acesso não autorizado.' });
 });
 
 test('lista casos com filtros, paginação e campos mínimos seguros', async () => {
@@ -425,7 +462,7 @@ test('casos support clinical dose registration, busca ativa contact and follow-u
   assert.equal(segBody.caso.seguimento.vdrlMensal[0].titulacao, '1:16');
 });
 
-test('dose cria acompanhamento vazio, persiste o evento e registra auditoria', async () => {
+test('caso mantém acompanhamento vazio disponível para doses e registra auditoria', async () => {
   const { app, pool } = createTestApp();
   await request(app, '/api/casos', jsonOptions('POST', {
     codigo: 'VS-EMPTY-DOSE', paciente: validPatient,
@@ -446,7 +483,7 @@ test('dose cria acompanhamento vazio, persiste o evento e registra auditoria', a
   assert.deepEqual(pool.state.auditoria.map((evento) => evento.acao), ['DOSE_REGISTRADA']);
 });
 
-test('busca ativa cria acompanhamento vazio e persiste apenas o contato e seu estado informado', async () => {
+test('caso mantém acompanhamento vazio disponível para busca ativa', async () => {
   const { app, pool } = createTestApp();
   await request(app, '/api/casos', jsonOptions('POST', {
     codigo: 'VS-EMPTY-BUSCA', paciente: validPatient,
@@ -468,7 +505,7 @@ test('busca ativa cria acompanhamento vazio e persiste apenas o contato e seu es
   assert.equal(pool.state.contatos[0].resultado, 'Contato fictício registrado.');
 });
 
-test('seguimento cria acompanhamento vazio e atualiza somente os campos enviados', async () => {
+test('seguimento atualiza o acompanhamento vazio criado com o caso', async () => {
   const { app, pool } = createTestApp();
   await request(app, '/api/casos', jsonOptions('POST', {
     codigo: 'VS-EMPTY-SEGUIMENTO', paciente: validPatient,
@@ -496,7 +533,7 @@ test('operação reutiliza acompanhamento já existente sem sobrescrever seus da
   await request(app, '/api/casos', jsonOptions('POST', {
     codigo: 'VS-ACOMP-EXISTENTE', paciente: validPatient,
   }));
-  pool.state.acompanhamentos.push({ id: 99, caso_id: 1, medicamento: 'Dado prévio' });
+  pool.state.acompanhamentos[0] = { id: 99, caso_id: 1, medicamento: 'Dado prévio' };
 
   const response = await request(app, '/api/casos/VS-ACOMP-EXISTENTE/doses', jsonOptions('POST', {
     situacao: 'PREVISTA',
@@ -515,7 +552,10 @@ test('case input validation rejects malformed patient and pregnancy data', async
   const invalidInputs = [
     { codigo: 'VS-1', paciente: { ...validPatient, cpf: '111.111.111-11' } },
     { codigo: 'VS-1A', paciente: { ...validPatient, cpf: `abc${validPatient.cpf}` } },
+    { codigo: 'VS-NEGATIVO', paciente: validPatient, semanasGestacionais: -1 },
+    { codigo: 'VS-DECIMAL', paciente: validPatient, semanasGestacionais: 1.5 },
     { codigo: 'VS-2', paciente: validPatient, semanasGestacionais: 43 },
+    { codigo: 'VS-TEXTO', paciente: validPatient, semanasGestacionais: '0' },
     { codigo: 'invalid code', paciente: validPatient },
     { codigo: 'VS-3', paciente: { ...validPatient, nome: '' } },
     { codigo: 'VS-4', paciente: validPatient, extra: true },
@@ -526,6 +566,8 @@ test('case input validation rejects malformed patient and pregnancy data', async
   }
   const invalidUpdate = await request(app, '/api/casos/VS-1', jsonOptions('PATCH', { statusAcompanhamento: '' }));
   assert.equal(invalidUpdate.status, 400);
+  const invalidWeeksUpdate = await request(app, '/api/casos/VS-1', jsonOptions('PATCH', { semanasGestacionais: -1 }));
+  assert.equal(invalidWeeksUpdate.status, 400);
   assert.equal(pool.state.pacientes.length, 0);
   assert.equal(pool.state.casos.length, 0);
 });
@@ -590,18 +632,18 @@ test('ficha materna: consulta inicial retorna campos não informados como null e
   }));
   assert.equal(created.status, 201);
 
-  const ficha = await request(app, '/api/casos/VS-0960/ficha-materna', { perfil: 'PROFISSIONAL_UNIDADE' });
+  const ficha = await request(app, '/api/casos/VS-0960/ficha-materna', { perfil: 'ADMINISTRADOR' });
   assert.equal(ficha.status, 200);
-  const { caso } = await ficha.json();
+  const { caso, paciente, ficha: dadosFicha } = await ficha.json();
   assert.equal(caso.codigo, 'VS-0960');
-  assert.equal(caso.paciente.dataNascimento, null);
-  assert.equal(caso.paciente.racaCor, null);
-  assert.equal(caso.notificacao.numero, null);
-  assert.equal(caso.preNatal.realizouPreNatal, null);
-  assert.equal(caso.diagnostico.classificacaoClinica, null);
-  assert.equal(caso.seguimento.classificacaoTratamento, null);
-  assert.equal(caso.seguimento.vdrlMensal.length, 5);
-  assert.equal(caso.seguimento.vdrlMensal[0].data, null);
+  assert.equal(paciente.dataNascimento, null);
+  assert.equal(paciente.racaCor, null);
+  assert.equal(dadosFicha.notificacao.numero, null);
+  assert.equal(dadosFicha.preNatal.realizouPreNatal, null);
+  assert.equal(dadosFicha.diagnostico.classificacaoClinica, null);
+  assert.equal(dadosFicha.seguimento.classificacaoTratamento, null);
+  assert.equal(dadosFicha.seguimento.vdrlMensal.length, 5);
+  assert.equal(dadosFicha.seguimento.vdrlMensal[0].data, null);
 
   // Listagem continua mínima (SCRUM-65)
   const list = await request(app, '/api/casos', { perfil: 'PROFISSIONAL_UNIDADE' });
@@ -634,14 +676,15 @@ test('ficha materna: atualiza os 7 blocos em transação, audita sem PII e prese
     },
     notificacao: {
       numero: '2026000999',
-      unidadeNotificadora: 'USF Teste',
+      unidadeNotificadoraId: null,
       equipeNotificadora: 'Equipe I',
       dataDiagnostico: '2026-10-01',
       dataNotificacao: '2026-10-02',
     },
     preNatal: {
       realizouPreNatal: true,
-      unidadeEquipe: 'USF Teste',
+      unidadePreNatalId: null,
+      equipePreNatal: 'Equipe Teste',
       idadeGestacionalDiagnostico: '2_TRIMESTRE',
     },
     diagnostico: {
@@ -670,16 +713,17 @@ test('ficha materna: atualiza os 7 blocos em transação, audita sem PII e prese
   }));
 
   assert.equal(patch.status, 200);
-  const { caso } = await patch.json();
-  assert.equal(caso.paciente.dataNascimento, '1997-04-12');
-  assert.equal(caso.paciente.endereco.zona, 'URBANA');
-  assert.equal(caso.notificacao.numero, '2026000999');
-  assert.equal(caso.preNatal.realizouPreNatal, true);
-  assert.equal(caso.diagnostico.testeNaoTreponemico.titulacao, '1:16');
-  assert.equal(caso.parceiro.motivoNaoTratar, 'Em busca ativa');
-  assert.equal(caso.tratamento.esquemaPrescrito, '03_DOSES');
-  assert.equal(caso.seguimento.classificacaoTratamento, 'ADEQUADO');
-  assert.deepEqual(caso.seguimento.vdrlMensal[0], { numero: 1, data: '2026-11-01', titulacao: '1:8' });
+  const { paciente, ficha: dadosFicha } = await patch.json();
+  assert.equal(paciente.dataNascimento, '1997-04-12');
+  assert.equal(paciente.endereco.zona, 'URBANA');
+  assert.equal(dadosFicha.notificacao.numero, '2026000999');
+  assert.equal(dadosFicha.preNatal.realizouPreNatal, true);
+  assert.equal(dadosFicha.preNatal.equipePreNatal, 'Equipe Teste');
+  assert.equal(dadosFicha.diagnostico.testeNaoTreponemico.titulacao, '1:16');
+  assert.equal(dadosFicha.parceiro.motivoNaoTratar, 'Em busca ativa');
+  assert.equal(dadosFicha.tratamento.esquemaPrescrito, '03_DOSES');
+  assert.equal(dadosFicha.seguimento.classificacaoTratamento, 'ADEQUADO');
+  assert.deepEqual(dadosFicha.seguimento.vdrlMensal[0], { numero: 1, data: '2026-11-01', titulacao: '1:8' });
 
   // Auditoria registrada sem dados clínicos ou PII
   const evento = pool.state.auditoria.find((a) => a.acao === 'FICHA_MATERNA_ATUALIZADA');
@@ -739,7 +783,7 @@ test('ficha materna: valida entradas inválidas (400), conflito de CPF (409) e c
   assert.equal(notFound.status, 404);
 });
 
-test('ficha materna: exige autenticação (401) e valida perfis permitidos (403/200)', async () => {
+test('ficha materna: exige autenticação e limita o acesso a administrador e vigilância', async () => {
   const { app } = createTestApp();
   await request(app, '/api/casos', jsonOptions('POST', {
     codigo: 'VS-0964',
@@ -760,11 +804,15 @@ test('ficha materna: exige autenticação (401) e valida perfis permitidos (403/
   });
   assert.equal(forbidden.status, 403);
 
-  for (const perfil of profiles) {
+  for (const perfil of ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA']) {
     const res = await request(app, '/api/casos/VS-0964/ficha-materna', {
       ...jsonOptions('PATCH', { notificacao: { numero: '123' } }),
       perfil,
     });
     assert.equal(res.status, 200, `perfil ${perfil}`);
   }
+  const profissional = await request(app, '/api/casos/VS-0964/ficha-materna', {
+    perfil: 'PROFISSIONAL_UNIDADE',
+  });
+  assert.equal(profissional.status, 403);
 });

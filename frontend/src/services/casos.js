@@ -32,7 +32,12 @@ export async function criarCaso(payload) {
 
 export async function getFichaMaterna(codigo) {
   const data = await api(`/casos/${codigo}/ficha-materna`);
-  return data.caso;
+  return {
+    ...data.caso,
+    ...data.ficha,
+    paciente: data.paciente,
+    codigo: data.caso?.codigo || data.ficha?.casoCodigo,
+  };
 }
 
 export async function atualizarFichaMaterna(codigo, payload) {
@@ -40,7 +45,12 @@ export async function atualizarFichaMaterna(codigo, payload) {
     method: 'PATCH',
     body: payload,
   });
-  return data.caso;
+  return {
+    ...data.caso,
+    ...data.ficha,
+    paciente: data.paciente,
+    codigo: data.caso?.codigo || data.ficha?.casoCodigo,
+  };
 }
 
 export async function listarDoses(codigo) {
@@ -73,4 +83,26 @@ export async function salvarSeguimento(codigo, payload) {
     body: payload,
   });
   return data.caso;
+}
+
+export async function consultarPosParto(codigo) {
+  const data = await api(`/casos/${codigo}/pos-parto`);
+  if (!Array.isArray(data?.historico) || !Object.hasOwn(data || {}, 'acompanhamento')) {
+    throw new Error('A resposta de pós-parto está em um formato inválido.');
+  }
+  return data;
+}
+
+export async function registrarPosParto(codigo, payload) {
+  return api(`/casos/${codigo}/pos-parto`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export async function alterarSituacaoPosParto(codigo, payload) {
+  return api(`/casos/${codigo}/pos-parto/situacao`, {
+    method: 'PATCH',
+    body: payload,
+  });
 }

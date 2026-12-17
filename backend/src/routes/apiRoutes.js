@@ -18,6 +18,8 @@ const { createUnidadeService } = require('../services/unidadeService');
 const { createPendenciaRoutes } = require('./pendenciaRoutes');
 const { createPendenciaController } = require('../controllers/pendenciaController');
 const { createPendenciaService } = require('../services/pendenciaService');
+const { createPosPartoController } = require('../controllers/posPartoController');
+const { createPosPartoService } = require('../services/posPartoService');
 
 function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unidadeRepository, auditoriaRepository }) {
   const router = express.Router();
@@ -27,6 +29,7 @@ function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unid
   const auditoriaController = createAuditoriaController(auditoriaService);
   const pendenciaService = createPendenciaService({ pool, auditoriaService });
   const pendenciaController = createPendenciaController(pendenciaService);
+  const posPartoController = createPosPartoController(createPosPartoService({ pool, auditoriaService }));
   const authenticate = createAuthenticate({ jwtSecret, authService });
 
   router.use(
@@ -56,6 +59,7 @@ function createApiRoutes({ authService, jwtSecret, pool, usuarioRepository, unid
     createCasoRoutes({
       casoController: createCasoController(createCasoService({ pool, auditoriaService })),
       pendenciaController,
+      posPartoController,
       auditoriaService,
       authenticate,
     })

@@ -300,6 +300,7 @@ function serializeFichaMaterna(caso, acompanhamento = null, doses = [], vdrls = 
 
   return {
     codigo: caso.codigo,
+    atualizadoEm: caso.atualizadoEm ?? null,
     semanasGestacionais: caso.semanasGestacionais ?? null,
     statusAcompanhamento: caso.statusAcompanhamento || 'Acompanhamento ativo',
     paciente: {
@@ -320,14 +321,19 @@ function serializeFichaMaterna(caso, acompanhamento = null, doses = [], vdrls = 
     },
     notificacao: {
       numero: caso.numeroNotificacao ?? null,
-      unidadeNotificadora: caso.unidadeNotificadora ?? null,
+      unidadeNotificadoraId: caso.unidadeNotificadoraId ?? null,
+      unidadeNotificadoraNome: caso.unidadeNotificadoraNome ?? caso.unidadeNotificadora ?? null,
+      unidadeNotificadoraAtiva: caso.unidadeNotificadoraAtiva ?? null,
       equipeNotificadora: caso.equipeNotificadora ?? null,
       dataDiagnostico: formatDateToIso(caso.dataDiagnostico),
       dataNotificacao: formatDateToIso(caso.dataNotificacao),
     },
     preNatal: {
       realizouPreNatal: booleanOrNull(acomp.realizouPreNatal),
-      unidadeEquipe: acomp.unidadeEquipePreNatal ?? null,
+      unidadePreNatalId: acomp.unidadePreNatalId ?? null,
+      unidadePreNatalNome: acomp.unidadePreNatalNome ?? acomp.unidadeEquipePreNatal ?? null,
+      unidadePreNatalAtiva: acomp.unidadePreNatalAtiva ?? null,
+      equipePreNatal: acomp.equipePreNatal ?? acomp.unidadeEquipePreNatal ?? null,
       idadeGestacionalDiagnostico: acomp.idadeGestacionalDiagnostico ?? null,
     },
     diagnostico: {

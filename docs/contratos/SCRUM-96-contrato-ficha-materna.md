@@ -25,8 +25,8 @@ Todas as rotas exigem autenticação (`Authorization: Bearer <token>`). A API ap
 
 | Operação | Administrador | Vigilância Epidemiológica | Profissional da Unidade | Observação |
 | --- | --- | --- | --- | --- |
-| Consultar ficha materna (`GET /api/casos/:codigo`) | Sim | Sim | Sim | Leitura sem recorte por unidade na implementação atual; ver [SCRUM-78](SCRUM-78-matriz-de-acesso-casos.md). |
-| Atualizar ficha materna (`PATCH /api/casos/:codigo/ficha-materna`) | Sim | Sim | Sim (provisório) | Mantém a regra vigente para edição de caso/seguimento; política definitiva é `DECISION_REQUIRED` na `SCRUM-78`. |
+| Consultar ficha materna (`GET /api/casos/:codigo/ficha-materna`) | Sim | Sim | Não (`403`) | Leitura sem recorte por unidade; ver [SCRUM-78](SCRUM-78-matriz-de-acesso-casos.md). |
+| Atualizar ficha materna (`PATCH /api/casos/:codigo/ficha-materna`) | Sim | Sim | Não (`403`) | A API e a interface restringem a edição aos perfis autorizados. |
 | Registrar evento de dose (`POST /api/casos/:codigo/doses`) | Sim | Sim | Não (`403`) | Regra vigente da `SCRUM-50` e `SCRUM-78`. |
 
 ### Auditoria
@@ -57,15 +57,15 @@ Os blocos abaixo organizam todos os campos dos blocos `DADOS PESSOAIS`, `DADOS D
 | `NÚMERO` | `paciente.endereco.numero` | `string` (até 20 chars) ou `null` | Não | Novo campo. |
 | `COMPLEMENTO` | `paciente.endereco.complemento` | `string` (até 100 chars) ou `null` | Não | Novo campo. |
 | `ZONA` | `paciente.endereco.zona` | `URBANA`, `RURAL`, `PERIURBANA` ou `null` | Não | Novo campo. |
-| *(Controle do caso)* | `semanasGestacionais` | `integer` (`1` a `42`) ou `null` | Não | Já existente (`casos.semanas_gestacionais`). |
-| *(Controle do caso)* | `statusAcompanhamento` | `string` (até 60 chars) | Não | Já existente (`casos.status_acompanhamento`). |
+| *(Resumo do caso, somente leitura nesta ficha)* | `caso.semanasGestacionais` | `integer` (`1` a `42`) ou `null` | — | Já existente (`casos.semanas_gestacionais`). |
+| *(Resumo do caso, somente leitura nesta ficha)* | `caso.statusAcompanhamento` | `string` (até 60 chars) | — | Já existente (`casos.status_acompanhamento`). |
 
 ### Bloco 2 — Notificação
 
 | Campo no roteiro | Campo na API (`notificacao`) | Tipo / Formato | Obrigatório | Observação |
 | --- | --- | --- | --- | --- |
 | `NÚMERO DA NOTIFICAÇÃO` | `notificacao.numero` | `string` (até 40 chars) ou `null` | Não | Registro manual da ficha SINAN; não comprova envio automático. |
-| `UNIDADE NOTIFICADORA` | `notificacao.unidadeNotificadora` | `string` (até 150 chars) ou `null` | Não | Futuro vínculo com catálogo de unidades (`SCRUM-91`). |
+| `UNIDADE NOTIFICADORA` | `notificacao.unidadeNotificadoraId` | ID de `unidades_saude` ou `null` | Não | Referência a unidade ativa no momento da seleção; vínculo histórico é preservado. |
 | `EQUIPE NOTIFICADORA` | `notificacao.equipeNotificadora` | `string` (até 150 chars) ou `null` | Não | Futuro vínculo com catálogo de equipes (`INE`, `SCRUM-91`). |
 | `DATA DO DIAGNÓSTICO` | `notificacao.dataDiagnostico` | `string` (`YYYY-MM-DD`) ou `null` | Não | Data informada do diagnóstico. |
 | `DATA DA NOTIFICAÇÃO` | `notificacao.dataNotificacao` | `string` (`YYYY-MM-DD`) ou `null` | Não | Data informada da notificação. |
@@ -75,7 +75,8 @@ Os blocos abaixo organizam todos os campos dos blocos `DADOS PESSOAIS`, `DADOS D
 | Campo no roteiro | Campo na API (`preNatal`) | Tipo / Formato | Obrigatório | Observação |
 | --- | --- | --- | --- | --- |
 | `REALIZOU PRÉ-NATAL` | `preNatal.realizouPreNatal` | `boolean` (`true`/`false`) ou `null` | Não | Já existente (`acompanhamentos.realizou_pre_natal`). |
-| `UNIDADE/EQUIPE DE SAÚDE DO PRÉ-NATAL` | `preNatal.unidadeEquipe` | `string` (até 150 chars) ou `null` | Não | Já existente (`acompanhamentos.unidade_equipe_pre_natal`). |
+| `UNIDADE DE SAÚDE DO PRÉ-NATAL` | `preNatal.unidadePreNatalId` | ID de `unidades_saude` ou `null` | Não | Referência independente da unidade notificadora; vínculo histórico é preservado. |
+| `EQUIPE DE SAÚDE DO PRÉ-NATAL` | `preNatal.equipePreNatal` | `string` (até 150 chars) ou `null` | Não | Texto livre; não cria catálogo de equipes. |
 | `IDADE GESTACIONAL NO DIAGNÓSTICO` | `preNatal.idadeGestacionalDiagnostico` | `1_TRIMESTRE`, `2_TRIMESTRE`, `3_TRIMESTRE`, `NO_PARTO` ou `null` | Não | Já existente (`acompanhamentos.idade_gestacional_diagnostico`). |
 
 ### Bloco 4 — Exames e classificação registrada
@@ -128,17 +129,18 @@ Os blocos abaixo organizam todos os campos dos blocos `DADOS PESSOAIS`, `DADOS D
 
 ### 4.1 Consultar ficha materna do caso
 
-`GET /api/casos/:codigo`
+`GET /api/casos/:codigo/ficha-materna`
 
-Retorna `200 OK` com a ficha materna completa organizada nos blocos do contrato (além de `tratamento.doses` e `buscaAtiva` já existentes). Campos não preenchidos retornam `null` (ou lista vazia no histórico de doses/contatos).
+Retorna `200 OK` com o caso, os dados cadastrais necessários da paciente, a ficha organizada por blocos e referências aos módulos próprios. Campos não preenchidos retornam `null` (ou lista vazia em históricos).
 
 ```json
 {
   "caso": {
     "codigo": "DEMO-0001",
     "semanasGestacionais": 24,
-    "statusAcompanhamento": "Acompanhamento ativo",
-    "paciente": {
+    "statusAcompanhamento": "Acompanhamento ativo"
+  },
+  "paciente": {
       "nome": "Paciente Fictícia",
       "cpf": "000.000.000-00",
       "dataNascimento": "1998-05-14",
@@ -153,17 +155,22 @@ Retorna `200 OK` com a ficha materna completa organizada nos blocos do contrato 
         "complemento": null,
         "zona": "URBANA"
       }
-    },
+  },
+  "ficha": {
+    "casoCodigo": "DEMO-0001",
     "notificacao": {
       "numero": "2026000123",
-      "unidadeNotificadora": "USF Exemplo",
+      "unidadeNotificadoraId": 3,
+      "unidadeNotificadoraNome": "USF Exemplo",
       "equipeNotificadora": "Equipe I",
       "dataDiagnostico": "2026-10-01",
       "dataNotificacao": "2026-10-02"
     },
     "preNatal": {
       "realizouPreNatal": true,
-      "unidadeEquipe": "USF Exemplo",
+      "unidadePreNatalId": 3,
+      "unidadePreNatalNome": "USF Exemplo",
+      "equipePreNatal": "Equipe I",
       "idadeGestacionalDiagnostico": "2_TRIMESTRE"
     },
     "diagnostico": {
@@ -206,7 +213,13 @@ Retorna `200 OK` com a ficha materna completa organizada nos blocos do contrato 
       "pendenciaDescricao": null,
       "prazoPendencia": null,
       "historicoContatos": []
-    }
+    },
+    "referencias": {
+      "doses": "/api/casos/DEMO-0001/doses",
+      "vdrl": "/api/casos/DEMO-0001/ficha-materna",
+      "buscaAtiva": "/api/casos/DEMO-0001"
+    },
+    "atualizadoEm": "2026-12-17T12:00:00.000Z"
   }
 }
 ```
@@ -215,7 +228,7 @@ Retorna `200 OK` com a ficha materna completa organizada nos blocos do contrato 
 
 `PATCH /api/casos/:codigo/ficha-materna`
 
-Aceita atualização parcial com qualquer subconjunto não vazio dos blocos `paciente`, `semanasGestacionais`, `statusAcompanhamento`, `notificacao`, `preNatal`, `diagnostico`, `parceiro`, `tratamento` (exceto `doses`) e `seguimento`.
+Aceita atualização parcial com qualquer subconjunto não vazio dos blocos `paciente`, `notificacao`, `preNatal`, `diagnostico`, `parceiro`, `tratamento` (exceto `doses`) e `seguimento`. Os dados de controle do caso são exibidos somente para consulta nesta ficha.
 
 - O campo `codigo` do caso é imutável e não pode ser alterado nesta rota.
 - Campos não enviados no `PATCH` preservam o valor atual no banco; campos enviados explicitamente como `null` limpam o valor (exceto `paciente.nome` e `paciente.cpf`, que são obrigatórios).
@@ -236,9 +249,14 @@ Exemplo de corpo (atualizando identificação complementar, notificação e VDRL
   },
   "notificacao": {
     "numero": "2026000123",
-    "unidadeNotificadora": "USF Exemplo",
+    "unidadeNotificadoraId": 3,
+    "equipeNotificadora": "Equipe I",
     "dataDiagnostico": "2026-10-01",
     "dataNotificacao": "2026-10-02"
+  },
+  "preNatal": {
+    "unidadePreNatalId": 2,
+    "equipePreNatal": "Equipe de referência"
   },
   "seguimento": {
     "classificacaoTratamento": "ADEQUADO",
@@ -249,7 +267,7 @@ Exemplo de corpo (atualizando identificação complementar, notificação e VDRL
 }
 ```
 
-Retorna `200 OK` com `{ "caso": { ... } }` no mesmo formato de `GET /api/casos/:codigo`.
+Retorna `200 OK` no mesmo envelope de consulta, com os dados atualizados.
 
 > **Compatibilidade:** as rotas já existentes `PATCH/PUT /api/casos/:codigo` e `PUT /api/casos/:codigo/seguimento` continuam válidas para seus payloads atuais até eventual consolidação.
 
@@ -263,7 +281,8 @@ Retorna `200 OK` com `{ "caso": { ... } }` no mesmo formato de `GET /api/casos/:
 2. **Datas:** todas as datas devem estar no formato `YYYY-MM-DD` e representar datas válidas de calendário; `dataNascimento` não pode ser futura.
 3. **CPF:** quando enviado em `paciente.cpf`, deve ser válido (11 dígitos) e não pode colidir com outra paciente já cadastrada (`409 Conflict`).
 4. **Limites de texto:** strings são aparadas (`trim`); strings vazias são convertidas em `null` nos campos opcionais ou rejeitadas com `400` nos campos obrigatórios (`paciente.nome`, `paciente.cpf`).
-5. **Coerência mínima de entrada (sem inferência clínica):**
+5. **Referências de unidade:** `unidadeNotificadoraId` e `unidadePreNatalId` devem apontar para unidades existentes e ativas ao serem selecionadas. Referências já armazenadas de unidades posteriormente inativadas permanecem válidas para leitura histórica.
+6. **Coerência mínima de entrada (sem inferência clínica):**
    - Em `seguimento.vdrlMensal`, `numero` deve ser inteiro de `1` a `5`, sem duplicidade no mesmo payload; se um item informar `data` ou `titulacao`, ambos os campos do item devem ser informados.
    - `tratamento.doses` não é aceito neste endpoint (se enviado, retorna `400` indicando uso de `POST /api/casos/:codigo/doses`).
 
@@ -284,10 +303,11 @@ Nenhuma resposta de erro pode expor SQL, stack trace ou dados clínicos/pessoais
 ## 6. Requisitos de interface (após a API estar disponível)
 
 1. **Organização visual:** separar claramente os blocos **Identificação**, **Notificação**, **Pré-natal**, **Exames e Classificação**, **Parceria**, **Tratamento informado** (com histórico de doses via `SCRUM-50`) e **VDRL gestacional**.
-2. **Estados da tela:** exibir carregamento inicial e ao salvar, validações por campo, mensagem de sucesso após persistência e tratamento de erro legível sem perda do que foi digitado.
-3. **Sem mocks:** consumir exclusivamente os endpoints reais da API.
-4. **Sem inferência clínica:** não exibir badges/alertas automáticos de "tratamento inadequado", "atraso" ou "esquema recomendado" calculados no frontend.
-5. **Listagem protegida:** não exibir dados sensíveis adicionais na listagem de casos (`SCRUM-65`).
+2. **Unidades de saúde:** selecionar unidades ativas do catálogo de `unidades_saude`, mantendo referências históricas de unidades inativadas; as equipes permanecem como texto livre.
+3. **Estados da tela:** exibir carregamento inicial e ao salvar, validações por campo, mensagem de sucesso após persistência e tratamento de erro legível sem perda do que foi digitado.
+4. **Sem mocks:** consumir exclusivamente os endpoints reais da API.
+5. **Sem inferência clínica:** não exibir badges/alertas automáticos de "tratamento inadequado", "atraso" ou "esquema recomendado" calculados no frontend.
+6. **Listagem protegida:** não exibir dados sensíveis adicionais na listagem de casos (`SCRUM-65`).
 
 ---
 
@@ -295,8 +315,8 @@ Nenhuma resposta de erro pode expor SQL, stack trace ou dados clínicos/pessoais
 
 Dependem de confirmação da Vigilância Epidemiológica e/ou Tech Lead, em alinhamento com a [SCRUM-91](../discovery/SCRUM-91-catalogo-referencias-epidemiologicas.md) e a [SCRUM-78](SCRUM-78-matriz-de-acesso-casos.md):
 
-1. **Catálogos oficiais (`SCRUM-91`):** códigos definitivos de `racaCor` e `escolaridade` (incluindo inclusão ou não de `"Analfabeto"`), normalização de `bairro` e separação de `unidade` (`CNES`) vs `equipe` (`INE`). Enquanto não houver catálogo em tabela própria, os campos aceitam valores padronizados/texto controlado conforme este contrato.
-2. **Recorte por unidade e escrita do `PROFISSIONAL_UNIDADE` (`SCRUM-78`):** definir o vínculo territorial do caso e se `PROFISSIONAL_UNIDADE` manterá permissão de edição na ficha materna após a implantação do recorte.
+1. **Catálogos epidemiológicos (`SCRUM-91`):** códigos definitivos de `racaCor` e `escolaridade` (incluindo inclusão ou não de `"Analfabeto"`) e normalização de `bairro`. As equipes permanecem em texto livre; unidade de saúde usa referência ao catálogo `unidades_saude`.
+2. **Recorte territorial (`SCRUM-78`):** definir o vínculo do caso com unidade antes de limitar a leitura dos casos por unidade.
 3. **Formato de retorno de datas e enums:** manter padrão ISO (`YYYY-MM-DD`) e chaves canônicas (`1_TRIMESTRE`, `LATENTE_RECENTE`, `03_DOSES`) na API, deixando a formatação `DD/MM/YYYY` e rótulos legíveis para a camada de apresentação (ou documentar conversão explícita caso se opte por manter a serialização atual do `casoSerializer.js`).
 
 ---

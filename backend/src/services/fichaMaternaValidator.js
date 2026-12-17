@@ -14,8 +14,6 @@ const CLASSIFICACOES_TRATAMENTO_VALIDAS = new Set(['ADEQUADO', 'INADEQUADO', 'NA
 
 const TOP_LEVEL_ALLOWED = new Set([
   'paciente',
-  'semanasGestacionais',
-  'statusAcompanhamento',
   'notificacao',
   'preNatal',
   'diagnostico',
@@ -107,6 +105,18 @@ function readOptionalBoolean(source, key, path, campos) {
   return raw;
 }
 
+function readOptionalId(source, key, path, campos) {
+  if (!Object.hasOwn(source, key)) return undefined;
+  const raw = source[key];
+  if (raw === null) return null;
+  const value = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw;
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    addFieldError(campos, path, 'Informe uma referência de unidade válida ou null.');
+    return undefined;
+  }
+  return value;
+}
+
 function readOptionalEnum(source, key, path, allowedSet, campos) {
   if (!Object.hasOwn(source, key)) return undefined;
   const raw = source[key];
@@ -192,11 +202,11 @@ function normalizeNotificacaoBlock(block, casoChanges, campos) {
     addFieldError(campos, 'notificacao', 'Bloco notificacao deve ser um objeto.');
     return;
   }
-  const allowed = new Set(['numero', 'unidadeNotificadora', 'equipeNotificadora', 'dataDiagnostico', 'dataNotificacao']);
+  const allowed = new Set(['numero', 'unidadeNotificadoraId', 'equipeNotificadora', 'dataDiagnostico', 'dataNotificacao']);
   rejectUnknownKeys(block, allowed, 'notificacao', campos);
 
   assignIfDefined(casoChanges, 'numeroNotificacao', readOptionalString(block, 'numero', 'notificacao.numero', 40, campos));
-  assignIfDefined(casoChanges, 'unidadeNotificadora', readOptionalString(block, 'unidadeNotificadora', 'notificacao.unidadeNotificadora', 150, campos));
+  assignIfDefined(casoChanges, 'unidadeNotificadoraId', readOptionalId(block, 'unidadeNotificadoraId', 'notificacao.unidadeNotificadoraId', campos));
   assignIfDefined(casoChanges, 'equipeNotificadora', readOptionalString(block, 'equipeNotificadora', 'notificacao.equipeNotificadora', 150, campos));
   assignIfDefined(casoChanges, 'dataDiagnostico', readOptionalDate(block, 'dataDiagnostico', 'notificacao.dataDiagnostico', campos));
   assignIfDefined(casoChanges, 'dataNotificacao', readOptionalDate(block, 'dataNotificacao', 'notificacao.dataNotificacao', campos));
@@ -207,11 +217,12 @@ function normalizePreNatalBlock(block, acompChanges, campos) {
     addFieldError(campos, 'preNatal', 'Bloco preNatal deve ser um objeto.');
     return;
   }
-  const allowed = new Set(['realizouPreNatal', 'unidadeEquipe', 'idadeGestacionalDiagnostico']);
+  const allowed = new Set(['realizouPreNatal', 'unidadePreNatalId', 'equipePreNatal', 'idadeGestacionalDiagnostico']);
   rejectUnknownKeys(block, allowed, 'preNatal', campos);
 
   assignIfDefined(acompChanges, 'realizouPreNatal', readOptionalBoolean(block, 'realizouPreNatal', 'preNatal.realizouPreNatal', campos));
-  assignIfDefined(acompChanges, 'unidadeEquipePreNatal', readOptionalString(block, 'unidadeEquipe', 'preNatal.unidadeEquipe', 150, campos));
+  assignIfDefined(acompChanges, 'unidadePreNatalId', readOptionalId(block, 'unidadePreNatalId', 'preNatal.unidadePreNatalId', campos));
+  assignIfDefined(acompChanges, 'equipePreNatal', readOptionalString(block, 'equipePreNatal', 'preNatal.equipePreNatal', 150, campos));
   assignIfDefined(
     acompChanges,
     'idadeGestacionalDiagnostico',
@@ -372,20 +383,6 @@ function validateFichaMaternaPatch(body, { validarCpf, createError }) {
   const casoChanges = {};
   const acompChanges = {};
   const vdrlItems = [];
-
-  if (Object.hasOwn(body, 'semanasGestacionais')) {
-    const sg = body.semanasGestacionais;
-    if (sg !== null && (!Number.isInteger(sg) || sg < 1 || sg > 42)) {
-      addFieldError(campos, 'semanasGestacionais', 'Deve ser um inteiro entre 1 e 42 ou null.');
-    } else {
-      casoChanges.semanasGestacionais = sg;
-    }
-  }
-  assignIfDefined(
-    casoChanges,
-    'statusAcompanhamento',
-    readOptionalString(body, 'statusAcompanhamento', 'statusAcompanhamento', 60, campos, { required: true }),
-  );
 
   if (Object.hasOwn(body, 'paciente')) normalizePacienteBlock(body.paciente, pacienteChanges, campos, validarCpf);
   if (Object.hasOwn(body, 'notificacao')) normalizeNotificacaoBlock(body.notificacao, casoChanges, campos);

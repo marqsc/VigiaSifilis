@@ -8,7 +8,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { podeAcessarPendencias } from '../../utils/perfis';
+import { podeAcessarPendencias, podeCadastrarCasos } from '../../utils/perfis';
 import './Sidebar.css';
 
 export default function Sidebar() {
@@ -19,7 +19,9 @@ export default function Sidebar() {
       ? [{ to: '/pendencias', label: 'Pendências', icon: LayoutGrid }]
       : []),
     { to: '/casos', label: 'Casos', icon: Users },
-    { to: '/novo-caso', label: 'Novo caso', icon: PlusCircle },
+    ...(podeCadastrarCasos(usuario?.perfil)
+      ? [{ to: '/novo-caso', label: 'Novo caso', icon: PlusCircle }]
+      : []),
     ...(usuario?.perfil === 'ADMINISTRADOR'
       ? [{ to: '/administracao', label: 'Administração', icon: UserCog }]
       : []),
