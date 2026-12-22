@@ -83,3 +83,30 @@ export async function alterarSituacaoPosParto(codigo, payload) {
     body: payload,
   });
 }
+
+export async function consultarFichaMaterna(codigo) {
+  const data = await api(`/casos/${codigo}/ficha-materna`);
+  if (!data?.ficha || !data?.paciente || !data?.caso) {
+    throw new Error('A resposta da ficha materna está em um formato inválido.');
+  }
+  return data;
+}
+
+export async function atualizarFichaMaterna(codigo, payload) {
+  const data = await api(`/casos/${codigo}/ficha-materna`, {
+    method: 'PATCH',
+    body: payload,
+  });
+  if (!data?.ficha || !data?.paciente || !data?.caso) {
+    throw new Error('A resposta da ficha materna está em um formato inválido.');
+  }
+  return data;
+}
+
+export async function listarUnidadesAtivas() {
+  const data = await api('/unidades?ativas=true');
+  if (!Array.isArray(data?.unidades)) {
+    throw new Error('A resposta das unidades está em um formato inválido.');
+  }
+  return data.unidades;
+}

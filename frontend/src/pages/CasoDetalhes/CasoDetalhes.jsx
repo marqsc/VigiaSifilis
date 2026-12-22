@@ -11,6 +11,7 @@ import ModalBuscaAtiva from '../../components/casos/ModalBuscaAtiva';
 import ModalRegistrarSeguimento from '../../components/casos/ModalRegistrarSeguimento';
 import ModalRegistrarPosParto from '../../components/casos/ModalRegistrarPosParto';
 import ModalAlterarSituacaoPosParto from '../../components/casos/ModalAlterarSituacaoPosParto';
+import ModalEditarFichaMaterna from '../../components/casos/ModalEditarFichaMaterna';
 import { useAuth } from '../../context/AuthContext';
 import {
   getCaso,
@@ -21,6 +22,8 @@ import {
   consultarPosParto,
   registrarPosParto,
   alterarSituacaoPosParto,
+  consultarFichaMaterna,
+  atualizarFichaMaterna,
 } from '../../services/casos';
 import { PERFIS } from '../../utils/perfis';
 import { RefreshCw } from 'lucide-react';
@@ -73,12 +76,70 @@ function mensagemErroPosParto(erro, operacao) {
   return 'Não foi possível concluir a operação. Tente novamente.';
 }
 
+function mensagemErroFichaMaterna(erro) {
+  if (erro?.status === 403) return 'Você não possui permissão para acessar a ficha materna.';
+  if (erro?.status === 401) return 'Sua sessão expirou. Entre novamente para continuar.';
+  if (erro?.status === 404) return 'O caso não está disponível.';
+  if (erro?.status === 400) return 'Revise os campos informados e tente novamente.';
+  if (erro?.status === 409) return 'Não foi possível salvar a ficha materna neste momento. Tente novamente.';
+  return 'Não foi possível consultar ou salvar a ficha materna. Tente novamente.';
+}
+
+function valorFicha(valor) {
+  return valor || 'Não informado';
+}
+
+function valorBooleanoFicha(valor) {
+  if (valor === true) return 'Sim';
+  if (valor === false) return 'Não';
+  return 'Não informado';
+}
+
+function valorIdadeGestacionalFicha(valor) {
+  const rotulos = {
+    '1_TRIMESTRE': '1º trimestre',
+    '2_TRIMESTRE': '2º trimestre',
+    '3_TRIMESTRE': '3º trimestre',
+    NO_PARTO: 'No parto',
+  };
+  return rotulos[valor] || 'Não informado';
+}
+
+function fichaSemInformacoesAdicionais(fichaMaterna) {
+  const paciente = fichaMaterna?.paciente || {};
+  const notificacao = fichaMaterna?.ficha?.notificacao || {};
+  const preNatal = fichaMaterna?.ficha?.preNatal || {};
+  const endereco = paciente.endereco || {};
+  return ![
+    paciente.dataNascimento,
+    paciente.nomeMae,
+    paciente.contato,
+    paciente.racaCor,
+    paciente.escolaridade,
+    endereco.bairro,
+    endereco.logradouro,
+    endereco.numero,
+    endereco.complemento,
+    endereco.zona,
+    notificacao.numero,
+    notificacao.dataNotificacao,
+    notificacao.dataDiagnostico,
+    notificacao.unidadeNotificadoraId,
+    notificacao.equipeNotificadora,
+    preNatal.realizouPreNatal,
+    preNatal.unidadePreNatalId,
+    preNatal.equipePreNatal,
+    preNatal.idadeGestacionalDiagnostico,
+  ].some((valor) => valor !== null && valor !== undefined && valor !== '');
+}
+
 export default function CasoDetalhes() {
   const { id } = useParams();
   const { usuario } = useAuth();
   const codigoCaso = id ? id.toUpperCase() : '';
   const podeRegistrarDose = [PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA].includes(usuario?.perfil);
   const podeEscreverPosParto = [PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA].includes(usuario?.perfil);
+  const podeAcessarFichaMaterna = [PERFIS.ADMINISTRADOR, PERFIS.VIGILANCIA].includes(usuario?.perfil);
   const [caso, setCaso] = useState(null);
   const [doses, setDoses] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -102,6 +163,13 @@ export default function CasoDetalhes() {
   const [modalRegistroPosPartoAberto, setModalRegistroPosPartoAberto] = useState(false);
   const [modalAlteracaoPosPartoAberto, setModalAlteracaoPosPartoAberto] = useState(false);
   const [salvandoPosParto, setSalvandoPosParto] = useState(false);
+  const [fichaMaterna, setFichaMaterna] = useState(null);
+  const [fichaMaternaConsultada, setFichaMaternaConsultada] = useState(false);
+  const [carregandoFichaMaterna, setCarregandoFichaMaterna] = useState(false);
+  const [erroFichaMaterna, setErroFichaMaterna] = useState('');
+  const [sucessoFichaMaterna, setSucessoFichaMaterna] = useState('');
+  const [modalFichaMaternaAberto, setModalFichaMaternaAberto] = useState(false);
+  const [salvandoFichaMaterna, setSalvandoFichaMaterna] = useState(false);
 
   const carregarDoses = useCallback(async () => {
     try {
@@ -282,9 +350,44 @@ export default function CasoDetalhes() {
     }
   }
 
+  const carregarFichaMaterna = useCallback(async () => {
+    setCarregandoFichaMaterna(true);
+    setErroFichaMaterna('');
+    try {
+      const resultado = await consultarFichaMaterna(codigoCaso);
+      setFichaMaterna(resultado);
+      setFichaMaternaConsultada(true);
+      return resultado;
+    } catch (erro) {
+      setErroFichaMaterna(mensagemErroFichaMaterna(erro));
+      return null;
+    } finally {
+      setCarregandoFichaMaterna(false);
+    }
+  }, [codigoCaso]);
+
+  async function handleSalvarFichaMaterna(payload) {
+    setSalvandoFichaMaterna(true);
+    setErroFichaMaterna('');
+    setSucessoFichaMaterna('');
+    try {
+      const resultado = await atualizarFichaMaterna(codigoCaso, payload);
+      setFichaMaterna(resultado);
+      setFichaMaternaConsultada(true);
+      setSucessoFichaMaterna('Ficha materna atualizada com sucesso.');
+      setModalFichaMaternaAberto(false);
+      return { ok: true };
+    } catch (erro) {
+      return { ok: false, erro: mensagemErroFichaMaterna(erro) };
+    } finally {
+      setSalvandoFichaMaterna(false);
+    }
+  }
+
   function alterarAba(proximaAba) {
     setActiveTab(proximaAba);
     if (proximaAba === 'pos-parto' && !posPartoConsultado) carregarPosParto();
+    if (proximaAba === 'ficha-materna' && !fichaMaternaConsultada) carregarFichaMaterna();
   }
 
   if (carregando) {
@@ -308,6 +411,7 @@ export default function CasoDetalhes() {
     { id: 'pendencias', label: 'Pendências' },
     { id: 'seguimento', label: 'Seguimento' },
     { id: 'pos-parto', label: 'Pós-parto' },
+    ...(podeAcessarFichaMaterna ? [{ id: 'ficha-materna', label: 'Ficha materna' }] : []),
   ];
 
   return (
@@ -476,6 +580,75 @@ export default function CasoDetalhes() {
         </Card>
       )}
 
+      {activeTab === 'ficha-materna' && podeAcessarFichaMaterna && (
+        <Card padding="lg">
+          <div className="card-header-with-action">
+            <div><h2 className="section-title">Ficha materna</h2><p className="section-subtitle">Informações declaradas e referências operacionais do caso.</p></div>
+            <div className="card-header-actions">
+              <Button variant="outline" size="sm" onClick={carregarFichaMaterna} disabled={carregandoFichaMaterna} aria-label="Atualizar ficha materna"><RefreshCw size={15} /></Button>
+              {!carregandoFichaMaterna && fichaMaterna && <Button variant="primary" onClick={() => setModalFichaMaternaAberto(true)}>Editar ficha materna</Button>}
+            </div>
+          </div>
+
+          {sucessoFichaMaterna && <AlertBox variant="success" role="status">{sucessoFichaMaterna}</AlertBox>}
+          {erroFichaMaterna && <AlertBox variant="error" role="alert">{erroFichaMaterna} <Button variant="ghost" size="sm" onClick={carregarFichaMaterna}>Tentar novamente</Button></AlertBox>}
+
+          {carregandoFichaMaterna ? <p className="empty-tab-state" role="status">Carregando ficha materna…</p> : !erroFichaMaterna && fichaMaterna && (
+            <div className="ficha-materna-content">
+              {fichaSemInformacoesAdicionais(fichaMaterna) && <p className="empty-tab-state">Nenhuma informação adicional registrada nesta ficha.</p>}
+              <div className="ficha-materna-grid">
+                <section className="ficha-materna-section">
+                  <h3>Identificação e dados sociodemográficos</h3>
+                  <div className="info-two-col">
+                    <div className="info-field"><span className="info-label">Nome</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.nome)}</span></div>
+                    <div className="info-field"><span className="info-label">CPF</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.cpf)}</span></div>
+                    <div className="info-field"><span className="info-label">Data de nascimento</span><span className="info-value">{formatarData(fichaMaterna.paciente?.dataNascimento)}</span></div>
+                    <div className="info-field"><span className="info-label">Contato</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.contato)}</span></div>
+                    <div className="info-field"><span className="info-label">Nome da mãe</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.nomeMae)}</span></div>
+                    <div className="info-field"><span className="info-label">Raça/cor informada</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.racaCor)}</span></div>
+                    <div className="info-field"><span className="info-label">Escolaridade</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.escolaridade)}</span></div>
+                    <div className="info-field"><span className="info-label">Zona/localidade</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.endereco?.zona)}</span></div>
+                    <div className="info-field ficha-materna-field--wide"><span className="info-label">Endereço</span><span className="info-value">{[fichaMaterna.paciente?.endereco?.logradouro, fichaMaterna.paciente?.endereco?.numero, fichaMaterna.paciente?.endereco?.complemento, fichaMaterna.paciente?.endereco?.bairro].filter(Boolean).join(', ') || 'Não informado'}</span></div>
+                  </div>
+                </section>
+
+                <section className="ficha-materna-section">
+                  <h3>Informações de notificação</h3>
+                  <div className="info-two-col">
+                    <div className="info-field"><span className="info-label">Número</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.notificacao?.numero)}</span></div>
+                    <div className="info-field"><span className="info-label">Data da notificação</span><span className="info-value">{formatarData(fichaMaterna.ficha?.notificacao?.dataNotificacao)}</span></div>
+                    <div className="info-field"><span className="info-label">Data do diagnóstico informada</span><span className="info-value">{formatarData(fichaMaterna.ficha?.notificacao?.dataDiagnostico)}</span></div>
+                    <div className="info-field"><span className="info-label">Unidade notificadora</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.notificacao?.unidadeNotificadoraNome)}</span></div>
+                    <div className="info-field ficha-materna-field--wide"><span className="info-label">Equipe notificadora</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.notificacao?.equipeNotificadora)}</span></div>
+                  </div>
+                </section>
+
+                <section className="ficha-materna-section">
+                  <h3>Informações de pré-natal</h3>
+                  <div className="info-two-col">
+                    <div className="info-field"><span className="info-label">Pré-natal informado</span><span className="info-value">{valorBooleanoFicha(fichaMaterna.ficha?.preNatal?.realizouPreNatal)}</span></div>
+                    <div className="info-field"><span className="info-label">Unidade de pré-natal</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.preNatal?.unidadePreNatalNome)}</span></div>
+                    <div className="info-field"><span className="info-label">Equipe de pré-natal</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.preNatal?.equipePreNatal)}</span></div>
+                    <div className="info-field"><span className="info-label">Idade gestacional informada</span><span className="info-value">{valorIdadeGestacionalFicha(fichaMaterna.ficha?.preNatal?.idadeGestacionalDiagnostico)}</span></div>
+                  </div>
+                </section>
+              </div>
+
+              <section className="ficha-materna-section ficha-materna-section--references">
+                <h3>Módulos relacionados</h3>
+                <p>Os registros são mantidos nos módulos próprios.</p>
+                <div className="ficha-materna-references">
+                  <Button variant="outline" size="sm" onClick={() => alterarAba('doses')}>Doses</Button>
+                  <Button variant="outline" size="sm" onClick={() => alterarAba('seguimento')}>VDRL/seguimento</Button>
+                  <Button variant="outline" size="sm" onClick={() => alterarAba('busca')}>Busca ativa</Button>
+                  <Button variant="outline" size="sm" onClick={() => alterarAba('pos-parto')}>Pós-parto</Button>
+                </div>
+              </section>
+            </div>
+          )}
+        </Card>
+      )}
+
       {podeRegistrarDose && <ModalRegistrarDose isOpen={isModalDoseOpen} onClose={() => setIsModalDoseOpen(false)} onSalvarDose={handleSalvarDose} salvando={salvando} />}
       <ModalBuscaAtiva isOpen={isModalBuscaOpen} onClose={() => setIsModalBuscaOpen(false)} onSalvarBuscaAtiva={handleSalvarBuscaAtiva} salvando={salvando} />
       <ModalRegistrarSeguimento
@@ -494,6 +667,15 @@ export default function CasoDetalhes() {
           situacaoAtual={posParto.acompanhamento?.situacao}
           observacaoAtual={posParto.acompanhamento?.observacao || ''}
           salvando={salvandoPosParto}
+        />
+      )}
+      {modalFichaMaternaAberto && fichaMaterna && (
+        <ModalEditarFichaMaterna
+          isOpen
+          onClose={() => setModalFichaMaternaAberto(false)}
+          onSalvar={handleSalvarFichaMaterna}
+          dados={fichaMaterna}
+          salvando={salvandoFichaMaterna}
         />
       )}
     </div>
