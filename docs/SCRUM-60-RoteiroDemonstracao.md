@@ -29,9 +29,10 @@ Em uma instalação limpa, aplique as migrations uma única vez, nesta ordem:
 6. `backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql`
 7. `backend/db/migrations/007_create_pendencias.sql`
 8. `backend/db/migrations/008_create_acompanhamento_pos_parto.sql`
+9. `backend/db/migrations/009_add_ficha_materna_fields.sql`
 
 Siga o procedimento de cópia e `SOURCE` do [README.md](../README.md), incluindo
-as migrations 007 e 008. Confirme a conexão em `backend/` com `npm run db:check`.
+as migrations 007, 008 e 009. Confirme a conexão em `backend/` com `npm run db:check`.
 
 ## 3. Aplicar e reaplicar a massa
 

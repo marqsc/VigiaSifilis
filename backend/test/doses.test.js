@@ -97,6 +97,17 @@ function createPool() {
     }
 
     // Acompanhamentos
+    if (normalizedSql.startsWith('SELECT a.id,') && normalizedSql.includes('FROM acompanhamentos a LEFT JOIN unidades_saude')) {
+      const found = normalizedSql.includes('WHERE a.caso_id =')
+        ? state.acompanhamentos.find((a) => a.caso_id === params[0])
+        : state.acompanhamentos.find((a) => a.id === params[0]);
+      return [[found ? {
+        ...found,
+        unidade_pre_natal_id: found.unidade_pre_natal_id ?? null,
+        unidadePreNatalNome: null,
+        unidadePreNatalAtiva: null,
+      } : undefined].filter(Boolean)];
+    }
     if (normalizedSql.startsWith('SELECT id,') && normalizedSql.includes('FROM acompanhamentos WHERE caso_id =')) {
       const found = state.acompanhamentos.find((a) => a.caso_id === params[0]);
       return [[found].filter(Boolean)];

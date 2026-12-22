@@ -1,4 +1,4 @@
-const { toPaciente } = require('../models/paciente');
+const { toPaciente, PACIENTE_COLUMN_MAP } = require('../models/paciente');
 
 function createPacienteRepository(pool) {
   return {
@@ -19,10 +19,10 @@ function createPacienteRepository(pool) {
     async update(id, values = {}) {
       const assignments = [];
       const params = [];
-      for (const field of ['nome', 'cpf', 'contato']) {
+      for (const [field, column] of Object.entries(PACIENTE_COLUMN_MAP)) {
         if (!Object.hasOwn(values, field) || values[field] === undefined) continue;
-        assignments.push(`${field} = ?`);
-        params.push(field === 'contato' ? values[field] ?? null : values[field]);
+        assignments.push(`${column} = ?`);
+        params.push(values[field] ?? null);
       }
       if (!assignments.length) return this.findById(id);
       await pool.execute(`UPDATE pacientes SET ${assignments.join(', ')} WHERE id = ?`, [...params, id]);

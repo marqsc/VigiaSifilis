@@ -6,15 +6,18 @@ const { createVdrlSeguimentoRepository } = require('../repositories/vdrlSeguimen
 const { createBuscaAtivaContatoRepository } = require('../repositories/buscaAtivaContatoRepository');
 const {
   serializeCasoCompleto,
+  serializeFichaMaterna,
   parseDateToIso,
   CLASSIFICACAO_TRATAMENTO_REV,
   TIPO_CONTATO_REV,
 } = require('./casoSerializer');
+const { validateFichaMaternaPatch } = require('./fichaMaternaValidator');
 
 class CasoError extends Error {
-  constructor(message, status) {
+  constructor(message, status, campos = null) {
     super(message);
     this.status = status;
+    this.campos = campos;
   }
 }
 
@@ -32,8 +35,8 @@ function validarCpf(cpf) {
   return calculateDigit(9) === digits[9] && calculateDigit(10) === digits[10];
 }
 
-function invalidData(msg = CPF_INVALIDO) {
-  return new CasoError(msg, 400);
+function invalidData(msg = CPF_INVALIDO, campos = null) {
+  return new CasoError(msg, 400, campos);
 }
 
 function normalizePatient(patient, { partial = false } = {}) {
@@ -67,7 +70,9 @@ function normalizePatient(patient, { partial = false } = {}) {
 
 function normalizeCreate(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalidData();
-  const allowed = new Set(['codigo', 'paciente', 'semanasGestacionais', 'statusAcompanhamento']);
+  const allowed = new Set([
+    'codigo', 'paciente', 'semanasGestacionais', 'statusAcompanhamento',
+  ]);
   if (Object.keys(body).some((key) => !allowed.has(key))) throw invalidData();
   if (typeof body.codigo !== 'string') throw invalidData();
   const codigo = body.codigo.trim().toUpperCase();
@@ -84,7 +89,12 @@ function normalizeCreate(body) {
     || !statusAcompanhamento.trim() || statusAcompanhamento.trim().length > 60) {
     throw invalidData();
   }
-  return { codigo, paciente, semanasGestacionais, statusAcompanhamento: statusAcompanhamento.trim() };
+  return {
+    codigo,
+    paciente,
+    semanasGestacionais,
+    statusAcompanhamento: statusAcompanhamento.trim(),
+  };
 }
 
 function normalizeUpdate(body) {
@@ -143,7 +153,9 @@ function createCasoService({ pool, auditoriaService = null }) {
           error.rollbackError = rollbackError;
         }
       }
-      if (isDuplicateEntry(error)) throw new CasoError('O código do caso ou CPF já está cadastrado.', 409);
+      if (isDuplicateEntry(error)) {
+        throw new CasoError('Foi detectado um cadastro duplicado.', 409);
+      }
       throw error;
     } finally {
       connection.release();
@@ -159,11 +171,7 @@ function createCasoService({ pool, auditoriaService = null }) {
     return acomp;
   }
 
-  async function obterCasoCompleto(codigo, connectionOrPool = pool) {
-    const casoRepo = createCasoRepository(connectionOrPool);
-    const caso = await casoRepo.findByCodigo(codigo);
-    if (!caso) return null;
-
+  async function carregarDadosRelacionados(caso, connectionOrPool = pool) {
     let acompanhamento = null;
     let doses = [];
     let vdrls = [];
@@ -188,6 +196,15 @@ function createCasoService({ pool, auditoriaService = null }) {
       // Se as tabelas de acompanhamento não estiverem disponíveis em mocks de teste simples, ignora
     }
 
+    return { acompanhamento, doses, vdrls, contatos };
+  }
+
+  async function obterCasoCompleto(codigo, connectionOrPool = pool) {
+    const casoRepo = createCasoRepository(connectionOrPool);
+    const caso = await casoRepo.findByCodigo(codigo);
+    if (!caso) return null;
+
+    const { acompanhamento, doses, vdrls, contatos } = await carregarDadosRelacionados(caso, connectionOrPool);
     const serialized = serializeCasoCompleto(caso, acompanhamento, doses, vdrls, contatos);
     return {
       ...caso,
@@ -195,6 +212,15 @@ function createCasoService({ pool, auditoriaService = null }) {
       id: caso.id,
       pacienteId: caso.pacienteId,
     };
+  }
+
+  async function obterFichaMaterna(codigo, connectionOrPool = pool) {
+    const casoRepo = createCasoRepository(connectionOrPool);
+    const caso = await casoRepo.findByCodigo(codigo);
+    if (!caso) return null;
+
+    const acompanhamento = await createAcompanhamentoRepository(connectionOrPool).findByCasoId(caso.id);
+    return serializeFichaMaterna(caso, acompanhamento);
   }
 
   return {
@@ -206,18 +232,91 @@ function createCasoService({ pool, auditoriaService = null }) {
       return obterCasoCompleto(codigo);
     },
 
+    async consultarFichaMaterna(codigo) {
+      return obterFichaMaterna(codigo);
+    },
+
+    async atualizarFichaMaterna(codigo, input, usuarioId = null) {
+      const {
+        pacienteChanges,
+        casoChanges,
+        acompChanges,
+        blocosAlterados,
+      } = validateFichaMaternaPatch(input, { validarCpf, createError: invalidData });
+
+      return runTransaction(async (connection) => {
+        const txCasoRepo = createCasoRepository(connection);
+        const caso = await txCasoRepo.findByCodigo(codigo);
+        if (!caso) throw new CasoError('Caso não encontrado.', 404);
+        const txAcompanhamentoRepo = createAcompanhamentoRepository(connection);
+        const acompanhamentoAtual = await txAcompanhamentoRepo.findByCasoId(caso.id);
+        const unidades = [
+          ['unidadeNotificadoraId', casoChanges.unidadeNotificadoraId, caso.unidadeNotificadoraId, 'notificacao.unidadeNotificadoraId'],
+          ['unidadePreNatalId', acompChanges.unidadePreNatalId, acompanhamentoAtual?.unidadePreNatalId, 'preNatal.unidadePreNatalId'],
+        ];
+        for (const [field, unidadeId, unidadeAtualId, path] of unidades) {
+          if (unidadeId === undefined || unidadeId === null) continue;
+          const [rows] = await connection.execute('SELECT id, ativa FROM unidades_saude WHERE id = ? LIMIT 1', [unidadeId]);
+          if (!rows[0] || (!rows[0].ativa && Number(unidadeAtualId) !== unidadeId)) {
+            throw invalidData('Dados da ficha materna inválidos.', { [path]: 'Selecione uma unidade ativa.' });
+          }
+        }
+
+        if (Object.keys(pacienteChanges).length > 0) {
+          await createPacienteRepository(connection).update(caso.pacienteId, pacienteChanges);
+        }
+
+        if (Object.keys(casoChanges).length > 0) {
+          await txCasoRepo.update(caso.id, casoChanges);
+        }
+
+        if (Object.keys(acompChanges).length > 0) {
+          const acomp = await findOrCreateAcompanhamento(connection, caso.id);
+          await createAcompanhamentoRepository(connection).update(acomp.id, acompChanges);
+        }
+
+        if (auditoriaService) {
+          await auditoriaService.registrarEvento({
+            usuarioId,
+            entidade: 'casos',
+            entidadeId: caso.id,
+            acao: 'FICHA_MATERNA_ATUALIZADA',
+            detalhes: { casoId: caso.id, blocosAlterados },
+            request: null,
+          });
+        }
+
+        return obterFichaMaterna(codigo, connection);
+      });
+    },
+
     async cadastrar(input) {
       const values = normalizeCreate(input);
-      return runTransaction(async (connection) => {
-        const paciente = await createPacienteRepository(connection).create(values.paciente);
-        const caso = await createCasoRepository(connection).create({
-          codigo: values.codigo,
-          pacienteId: paciente.id,
-          semanasGestacionais: values.semanasGestacionais,
-          statusAcompanhamento: values.statusAcompanhamento,
+      let caso;
+      try {
+        caso = await runTransaction(async (connection) => {
+          const pacienteRepo = createPacienteRepository(connection);
+          const casoRepo = createCasoRepository(connection);
+          if (await casoRepo.findByCodigo(values.codigo)) throw new CasoError('Já existe um caso com este código.', 409);
+          if (await pacienteRepo.findByCpf(values.paciente.cpf)) throw new CasoError('Foi detectado um cadastro duplicado.', 409);
+          const paciente = await pacienteRepo.create(values.paciente);
+
+          const caso = await casoRepo.create({
+            codigo: values.codigo,
+            pacienteId: paciente.id,
+            semanasGestacionais: values.semanasGestacionais,
+            statusAcompanhamento: values.statusAcompanhamento,
+          });
+          await createAcompanhamentoRepository(connection).create({ casoId: caso.id });
+          return caso;
         });
-        return caso;
-      });
+      } catch (error) {
+        if (!isDuplicateEntry(error) && error.message !== 'Foi detectado um cadastro duplicado.') throw error;
+        const casoExistente = await casoRepository.findByCodigo(values.codigo);
+        if (casoExistente) throw new CasoError('Já existe um caso com este código.', 409);
+        throw new CasoError('Foi detectado um cadastro duplicado.', 409);
+      }
+      return caso;
     },
 
     async atualizar(codigo, input) {

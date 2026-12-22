@@ -2,6 +2,7 @@ const express = require('express');
 const { authorize } = require('../middlewares/authorize');
 const { createAuthorizePendencias } = require('../middlewares/authorizePendencias');
 const { authorizePosPartoWrite } = require('../middlewares/authorizePosParto');
+const { createAuthorizeFichaMaterna } = require('../middlewares/authorizeFichaMaterna');
 
 const CASE_PROFILES = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA', 'PROFISSIONAL_UNIDADE'];
 const CASE_CREATE_PROFILES = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA'];
@@ -10,6 +11,7 @@ const DOSE_WRITE_PROFILES = ['ADMINISTRADOR', 'VIGILANCIA_EPIDEMIOLOGICA'];
 
 function createCasoRoutes({ casoController, authenticate, pendenciaController, posPartoController, auditoriaService }) {
   const router = express.Router();
+  const authorizeFichaMaterna = createAuthorizeFichaMaterna(auditoriaService);
   if (pendenciaController) {
     const authorizePendencias = createAuthorizePendencias(auditoriaService);
     router.get('/:codigo/pendencias', authenticate, authorizePendencias, pendenciaController.listarPorCaso);
@@ -21,6 +23,8 @@ function createCasoRoutes({ casoController, authenticate, pendenciaController, p
     router.post('/:codigo/pos-parto', authenticate, authorizePosPartoWrite, posPartoController.criar);
     router.patch('/:codigo/pos-parto/situacao', authenticate, authorizePosPartoWrite, posPartoController.alterarSituacao);
   }
+  router.get('/:codigo/ficha-materna', authenticate, authorizeFichaMaterna, casoController.consultarFichaMaterna);
+  router.patch('/:codigo/ficha-materna', authenticate, authorizeFichaMaterna, casoController.atualizarFichaMaterna);
   router.use(authenticate, authorize(...CASE_PROFILES));
   router.get('/', casoController.listar);
   router.post('/', authorize(...CASE_CREATE_PROFILES), casoController.cadastrar);
