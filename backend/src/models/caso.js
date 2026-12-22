@@ -2,7 +2,6 @@ const { toPaciente } = require('./paciente');
 
 const CASO_NOTIFICACAO_COLUMN_MAP = {
   numeroNotificacao: 'numero_notificacao',
-  unidadeNotificadora: 'unidade_notificadora',
   unidadeNotificadoraId: 'unidade_notificadora_id',
   equipeNotificadora: 'equipe_notificadora',
   dataDiagnostico: 'data_diagnostico',

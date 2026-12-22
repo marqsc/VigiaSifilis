@@ -1,24 +1,22 @@
 .novo-caso {
-  width: min(100%, 860px);
+  width: min(100%, 880px);
   margin: 0 auto;
-}
-
-.novo-caso__header {
-  margin-bottom: 24px;
 }
 
 .novo-caso__back {
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 24px;
-  color: var(--color-text-muted);
+  margin-bottom: 18px;
+  color: var(--color-primary-pink);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .novo-caso__back:hover {
-  color: var(--color-primary-pink);
+  text-decoration: underline;
+}
+
+.novo-caso__header {
+  margin-bottom: 24px;
 }
 
 .novo-caso__eyebrow {
@@ -29,13 +27,124 @@
   text-transform: uppercase;
 }
 
-.novo-caso__title {
+.novo-caso__header h1 {
   margin: 4px 0;
   color: var(--color-text-title);
   font-size: 2rem;
 }
 
-.novo-caso__subtitle {
+.novo-caso__header p:last-child {
   color: var(--color-text-muted);
-  font-size: 0.9375rem;
+}
+
+.novo-caso__card {
+  margin-top: 18px;
+}
+
+.novo-caso__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.novo-caso__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-title);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.novo-caso__field--wide {
+  grid-column: 1 / -1;
+}
+
+.novo-caso__field input {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #D1D5DB;
+  border-radius: var(--border-radius-sm);
+  background: #FFFFFF;
+  color: var(--color-text-title);
+  font: inherit;
+}
+
+.novo-caso__field input[aria-invalid="true"] {
+  border-color: #B91C1C;
+}
+
+.novo-caso__error {
+  color: #B91C1C;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.novo-caso__actions,
+.novo-caso__modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.novo-caso__confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.novo-caso__confirmation > p {
+  color: var(--color-text-muted);
+}
+
+.novo-caso__confirmation dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.novo-caso__confirmation dl > div {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(0, 1.2fr);
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-card-border);
+}
+
+.novo-caso__confirmation dt {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.novo-caso__confirmation dd {
+  margin: 0;
+  color: var(--color-text-title);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .novo-caso__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .novo-caso__field--wide {
+    grid-column: auto;
+  }
+
+  .novo-caso__actions,
+  .novo-caso__modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .novo-caso__actions .btn,
+  .novo-caso__modal-actions .btn {
+    width: 100%;
+  }
+
+  .novo-caso__confirmation dl > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
 }

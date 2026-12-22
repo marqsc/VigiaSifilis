@@ -7,12 +7,10 @@ export const tokenStore = {
 }
 
 export class ApiError extends Error {
-  constructor(status, message, campos, dados = null) {
+  constructor(status, message, campos) {
     super(message)
     this.status = status
     this.campos = campos || {}
-    this.codigo = dados?.codigo || null
-    this.pacienteExistente = dados?.pacienteExistente || null
   }
 }
 
@@ -32,7 +30,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (!response.ok) {
     // Sessão inválida/desativada: avisa o AuthContext (exceto na própria tentativa de login).
     if (response.status === 401 && token && path !== '/auth/login') window.dispatchEvent(new Event('vigia:unauthorized'))
-    throw new ApiError(response.status, data?.erro || 'Erro inesperado.', data?.campos, data)
+    throw new ApiError(response.status, data?.erro || 'Erro inesperado.', data?.campos)
   }
   return data
 }

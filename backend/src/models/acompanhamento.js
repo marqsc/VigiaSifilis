@@ -2,7 +2,7 @@ const FIELDS = {
   casoId: 'caso_id',
   realizouPreNatal: 'realizou_pre_natal',
   unidadePreNatalId: 'unidade_pre_natal_id',
-  equipePreNatal: 'unidade_equipe_pre_natal',
+  equipePreNatal: 'equipe_pre_natal',
   idadeGestacionalDiagnostico: 'idade_gestacional_diagnostico',
   resultadoTesteTreponemico: 'resultado_teste_treponemico',
   tipoTesteTreponemico: 'tipo_teste_treponemico',

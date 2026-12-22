@@ -17,40 +17,17 @@ export async function listarCasos({ codigo, nome, limite = 20, offset = 0 } = {}
   return data.casos;
 }
 
-export async function getCaso(codigo) {
-  const data = await api(`/casos/${codigo}`);
-  return data.caso;
-}
-
 export async function criarCaso(payload) {
   const data = await api('/casos', {
     method: 'POST',
     body: payload,
   });
-  return data;
+  return data.caso;
 }
 
-export async function getFichaMaterna(codigo) {
-  const data = await api(`/casos/${codigo}/ficha-materna`);
-  return {
-    ...data.caso,
-    ...data.ficha,
-    paciente: data.paciente,
-    codigo: data.caso?.codigo || data.ficha?.casoCodigo,
-  };
-}
-
-export async function atualizarFichaMaterna(codigo, payload) {
-  const data = await api(`/casos/${codigo}/ficha-materna`, {
-    method: 'PATCH',
-    body: payload,
-  });
-  return {
-    ...data.caso,
-    ...data.ficha,
-    paciente: data.paciente,
-    codigo: data.caso?.codigo || data.ficha?.casoCodigo,
-  };
+export async function getCaso(codigo) {
+  const data = await api(`/casos/${codigo}`);
+  return data.caso;
 }
 
 export async function listarDoses(codigo) {

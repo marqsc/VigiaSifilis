@@ -58,9 +58,8 @@ docker cp backend/db/migrations/004_create_unidades_e_vinculos.sql DB-VigiaSifil
 docker cp backend/db/migrations/005_alter_doses_gestante.sql DB-VigiaSifilis:/tmp/005_alter_doses_gestante.sql
 docker cp backend/db/migrations/006_permitir_campos_desconhecidos_em_acompanhamentos.sql DB-VigiaSifilis:/tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql
 docker cp backend/db/migrations/007_create_pendencias.sql DB-VigiaSifilis:/tmp/007_create_pendencias.sql
-docker cp backend/db/migrations/008_add_ficha_materna_fields.sql DB-VigiaSifilis:/tmp/008_add_ficha_materna_fields.sql
 docker cp backend/db/migrations/008_create_acompanhamento_pos_parto.sql DB-VigiaSifilis:/tmp/008_create_acompanhamento_pos_parto.sql
-docker cp backend/db/migrations/009_link_ficha_materna_unidades.sql DB-VigiaSifilis:/tmp/009_link_ficha_materna_unidades.sql
+docker cp backend/db/migrations/009_add_ficha_materna_fields.sql DB-VigiaSifilis:/tmp/009_add_ficha_materna_fields.sql
 docker exec -it DB-VigiaSifilis mysql -u <usuario-administrador> -p
 ```
 
@@ -87,9 +86,8 @@ SOURCE /tmp/004_create_unidades_e_vinculos.sql;
 SOURCE /tmp/005_alter_doses_gestante.sql;
 SOURCE /tmp/006_permitir_campos_desconhecidos_em_acompanhamentos.sql;
 SOURCE /tmp/007_create_pendencias.sql;
-SOURCE /tmp/008_add_ficha_materna_fields.sql;
 SOURCE /tmp/008_create_acompanhamento_pos_parto.sql;
-SOURCE /tmp/009_link_ficha_materna_unidades.sql;
+SOURCE /tmp/009_add_ficha_materna_fields.sql;
 SHOW TABLES;
 ```
 

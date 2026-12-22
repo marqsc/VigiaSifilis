@@ -41,7 +41,7 @@ function createCasoController(casoService) {
         ...grupos,
         referencias: {
           doses: `/api/casos/${encodeURIComponent(codigo)}/doses`,
-          vdrl: `/api/casos/${encodeURIComponent(codigo)}/ficha-materna`,
+          vdrl: `/api/casos/${encodeURIComponent(codigo)}`,
           buscaAtiva: `/api/casos/${encodeURIComponent(codigo)}`,
         },
         atualizadoEm: atualizadoEm ?? null,
@@ -88,21 +88,8 @@ function createCasoController(casoService) {
     },
     async cadastrar(request, response, next) {
       try {
-        const resultado = await casoService.cadastrar(request.body);
-        if (resultado.confirmacaoNecessaria) {
-          return response.status(200).json({
-            confirmacaoNecessaria: true,
-            pacienteExistente: resultado.pacienteExistente,
-          });
-        }
-        return response.status(201).json({ caso: resultado });
+        return response.status(201).json({ caso: await casoService.cadastrar(request.body) });
       } catch (error) {
-        if (error.status === 409 && error.codigo) {
-          return response.status(409).json({
-            erro: error.message,
-            codigo: error.codigo,
-          });
-        }
         return next(error);
       }
     },

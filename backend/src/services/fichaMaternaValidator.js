@@ -10,8 +10,6 @@ const CLASSIFICACOES_CLINICAS_VALIDAS = new Set([
   'IGNORADO',
 ]);
 const ESQUEMAS_VALIDOS = new Set(['DOSE_UNICA', '03_DOSES']);
-const CLASSIFICACOES_TRATAMENTO_VALIDAS = new Set(['ADEQUADO', 'INADEQUADO', 'NAO_REALIZADO']);
-
 const TOP_LEVEL_ALLOWED = new Set([
   'paciente',
   'notificacao',
@@ -19,7 +17,6 @@ const TOP_LEVEL_ALLOWED = new Set([
   'diagnostico',
   'parceiro',
   'tratamento',
-  'seguimento',
 ]);
 
 function isPlainObject(value) {
@@ -319,58 +316,6 @@ function normalizeTratamentoBlock(block, acompChanges, campos) {
   assignIfDefined(acompChanges, 'justificativaReinicio', readOptionalString(block, 'justificativaReinicio', 'tratamento.justificativaReinicio', 500, campos));
 }
 
-function normalizeSeguimentoBlock(block, acompChanges, vdrlItems, campos) {
-  if (!isPlainObject(block)) {
-    addFieldError(campos, 'seguimento', 'Bloco seguimento deve ser um objeto.');
-    return;
-  }
-  const allowed = new Set(['classificacaoTratamento', 'vdrlMensal']);
-  rejectUnknownKeys(block, allowed, 'seguimento', campos);
-
-  assignIfDefined(
-    acompChanges,
-    'classificacaoTratamento',
-    readOptionalEnum(block, 'classificacaoTratamento', 'seguimento.classificacaoTratamento', CLASSIFICACOES_TRATAMENTO_VALIDAS, campos),
-  );
-
-  if (Object.hasOwn(block, 'vdrlMensal')) {
-    if (!Array.isArray(block.vdrlMensal)) {
-      addFieldError(campos, 'seguimento.vdrlMensal', 'Deve ser uma lista de itens VDRL.');
-      return;
-    }
-    const seen = new Set();
-    block.vdrlMensal.forEach((item, index) => {
-      const prefix = `seguimento.vdrlMensal[${index}]`;
-      if (!isPlainObject(item)) {
-        addFieldError(campos, prefix, 'Item VDRL inválido.');
-        return;
-      }
-      rejectUnknownKeys(item, new Set(['numero', 'data', 'titulacao']), prefix, campos);
-      const numero = Number(item.numero);
-      if (!Number.isInteger(numero) || numero < 1 || numero > 5) {
-        addFieldError(campos, `${prefix}.numero`, 'Número do VDRL deve ser inteiro de 1 a 5.');
-        return;
-      }
-      if (seen.has(numero)) {
-        addFieldError(campos, `${prefix}.numero`, 'Número do VDRL duplicado no payload.');
-        return;
-      }
-      seen.add(numero);
-
-      const data = readOptionalDate(item, 'data', `${prefix}.data`, campos);
-      const titulacao = readOptionalString(item, 'titulacao', `${prefix}.titulacao`, 20, campos);
-
-      if ((data && !titulacao) || (!data && titulacao)) {
-        addFieldError(campos, prefix, 'Data e titulação devem ser informadas juntas.');
-        return;
-      }
-      if (data && titulacao) {
-        vdrlItems.push({ numeroSequencial: numero, dataExame: data, titulacao });
-      }
-    });
-  }
-}
-
 function validateFichaMaternaPatch(body, { validarCpf, createError }) {
   if (!isPlainObject(body) || Object.keys(body).length === 0) {
     throw createError('Dados da ficha materna inválidos.');
@@ -382,7 +327,6 @@ function validateFichaMaternaPatch(body, { validarCpf, createError }) {
   const pacienteChanges = {};
   const casoChanges = {};
   const acompChanges = {};
-  const vdrlItems = [];
 
   if (Object.hasOwn(body, 'paciente')) normalizePacienteBlock(body.paciente, pacienteChanges, campos, validarCpf);
   if (Object.hasOwn(body, 'notificacao')) normalizeNotificacaoBlock(body.notificacao, casoChanges, campos);
@@ -390,7 +334,6 @@ function validateFichaMaternaPatch(body, { validarCpf, createError }) {
   if (Object.hasOwn(body, 'diagnostico')) normalizeDiagnosticoBlock(body.diagnostico, acompChanges, campos);
   if (Object.hasOwn(body, 'parceiro')) normalizeParceiroBlock(body.parceiro, acompChanges, campos);
   if (Object.hasOwn(body, 'tratamento')) normalizeTratamentoBlock(body.tratamento, acompChanges, campos);
-  if (Object.hasOwn(body, 'seguimento')) normalizeSeguimentoBlock(body.seguimento, acompChanges, vdrlItems, campos);
 
   if (Object.keys(campos).length > 0) {
     throw createError('Dados da ficha materna inválidos.', campos);
@@ -400,7 +343,6 @@ function validateFichaMaternaPatch(body, { validarCpf, createError }) {
     Object.keys(pacienteChanges).length > 0
     || Object.keys(casoChanges).length > 0
     || Object.keys(acompChanges).length > 0
-    || vdrlItems.length > 0
   );
   if (!hasChanges) {
     throw createError('Dados da ficha materna inválidos.');
@@ -410,7 +352,6 @@ function validateFichaMaternaPatch(body, { validarCpf, createError }) {
     pacienteChanges,
     casoChanges,
     acompChanges,
-    vdrlItems,
     blocosAlterados: Object.keys(body).filter((key) => TOP_LEVEL_ALLOWED.has(key)),
   };
 }

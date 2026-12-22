@@ -5,7 +5,6 @@ const CASE_SELECT = `
     c.semanas_gestacionais AS semanasGestacionais,
     c.status_acompanhamento AS statusAcompanhamento,
     c.numero_notificacao AS numeroNotificacao,
-    c.unidade_notificadora AS unidadeNotificadora,
     c.unidade_notificadora_id AS unidadeNotificadoraId,
     un.nome AS unidadeNotificadoraNome, un.ativa AS unidadeNotificadoraAtiva,
     c.equipe_notificadora AS equipeNotificadora,

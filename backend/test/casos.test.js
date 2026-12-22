@@ -29,6 +29,10 @@ function createPool() {
     vdrls: [],
     contatos: [],
     auditoria: [],
+    unidades: [
+      { id: 1, nome: 'Unidade Fictícia Ativa', ativa: true },
+      { id: 2, nome: 'Unidade Fictícia Inativa', ativa: false },
+    ],
     acompanhamentoInserts: [],
     nextPatientId: 1,
     nextCaseId: 1,
@@ -92,6 +96,9 @@ function createPool() {
       if (caso) assignments.forEach((field, index) => { caso[field] = params[index]; });
       return [{}];
     }
+    if (normalizedSql.startsWith('SELECT id, ativa FROM unidades_saude WHERE id =')) {
+      return [[state.unidades.find((unidade) => unidade.id === params[0])].filter(Boolean)];
+    }
     if (normalizedSql.startsWith('SELECT c.codigo, c.semanas_gestacionais')) {
       let selected = [...state.casos];
       let paramIndex = 0;
@@ -128,10 +135,9 @@ function createPool() {
           id: caso.id, codigo: caso.codigo, pacienteId: caso.paciente_id,
           semanasGestacionais: caso.semanas_gestacionais, statusAcompanhamento: caso.status_acompanhamento,
           numeroNotificacao: caso.numero_notificacao ?? null,
-          unidadeNotificadora: caso.unidade_notificadora ?? null,
           unidadeNotificadoraId: caso.unidade_notificadora_id ?? null,
-          unidadeNotificadoraNome: null,
-          unidadeNotificadoraAtiva: null,
+          unidadeNotificadoraNome: state.unidades.find((unidade) => unidade.id === caso.unidade_notificadora_id)?.nome ?? null,
+          unidadeNotificadoraAtiva: state.unidades.find((unidade) => unidade.id === caso.unidade_notificadora_id)?.ativa ?? null,
           equipeNotificadora: caso.equipe_notificadora ?? null,
           dataDiagnostico: caso.data_diagnostico ?? null,
           dataNotificacao: caso.data_notificacao ?? null,
@@ -158,7 +164,13 @@ function createPool() {
       const found = normalizedSql.includes('WHERE a.caso_id =')
         ? state.acompanhamentos.find((a) => a.caso_id === params[0])
         : state.acompanhamentos.find((a) => a.id === params[0]);
-      return [[found ? { ...found, unidade_pre_natal_id: found.unidade_pre_natal_id ?? null, unidadePreNatalNome: null, unidadePreNatalAtiva: null } : undefined].filter(Boolean)];
+      const unidade = state.unidades.find((item) => item.id === found?.unidade_pre_natal_id);
+      return [[found ? {
+        ...found,
+        unidade_pre_natal_id: found.unidade_pre_natal_id ?? null,
+        unidadePreNatalNome: unidade?.nome ?? null,
+        unidadePreNatalAtiva: unidade?.ativa ?? null,
+      } : undefined].filter(Boolean)];
     }
     if (normalizedSql.startsWith('SELECT id,') && normalizedSql.includes('FROM acompanhamentos WHERE caso_id =')) {
       const found = state.acompanhamentos.find((a) => a.caso_id === params[0]);
@@ -533,7 +545,7 @@ test('operação reutiliza acompanhamento já existente sem sobrescrever seus da
   await request(app, '/api/casos', jsonOptions('POST', {
     codigo: 'VS-ACOMP-EXISTENTE', paciente: validPatient,
   }));
-  pool.state.acompanhamentos[0] = { id: 99, caso_id: 1, medicamento: 'Dado prévio' };
+  Object.assign(pool.state.acompanhamentos[0], { medicamento: 'Dado prévio' });
 
   const response = await request(app, '/api/casos/VS-ACOMP-EXISTENTE/doses', jsonOptions('POST', {
     situacao: 'PREVISTA',
@@ -544,7 +556,7 @@ test('operação reutiliza acompanhamento já existente sem sobrescrever seus da
   assert.equal(response.status, 200);
   assert.equal(pool.state.acompanhamentos.length, 1);
   assert.equal(pool.state.acompanhamentos[0].medicamento, 'Dado prévio');
-  assert.equal(pool.state.doses[0].acompanhamento_id, 99);
+  assert.equal(pool.state.doses[0].acompanhamento_id, 1);
 });
 
 test('case input validation rejects malformed patient and pregnancy data', async () => {
@@ -641,9 +653,10 @@ test('ficha materna: consulta inicial retorna campos não informados como null e
   assert.equal(dadosFicha.notificacao.numero, null);
   assert.equal(dadosFicha.preNatal.realizouPreNatal, null);
   assert.equal(dadosFicha.diagnostico.classificacaoClinica, null);
-  assert.equal(dadosFicha.seguimento.classificacaoTratamento, null);
-  assert.equal(dadosFicha.seguimento.vdrlMensal.length, 5);
-  assert.equal(dadosFicha.seguimento.vdrlMensal[0].data, null);
+  assert.equal(dadosFicha.tratamento.doses, undefined);
+  assert.equal(dadosFicha.seguimento, undefined);
+  assert.equal(dadosFicha.buscaAtiva, undefined);
+  assert.equal(dadosFicha.referencias.vdrl, '/api/casos/VS-0960');
 
   // Listagem continua mínima (SCRUM-65)
   const list = await request(app, '/api/casos', { perfil: 'PROFISSIONAL_UNIDADE' });
@@ -652,7 +665,7 @@ test('ficha materna: consulta inicial retorna campos não informados como null e
   assert.deepEqual(Object.keys(casos[0].paciente), ['nome']);
 });
 
-test('ficha materna: atualiza os 7 blocos em transação, audita sem PII e preserva endpoint legado', async () => {
+test('ficha materna: atualiza parcialmente, mantém unidade e equipe separadas e audita sem PII', async () => {
   const { app, pool } = createTestApp();
   await request(app, '/api/casos', jsonOptions('POST', {
     codigo: 'VS-0961',
@@ -676,14 +689,14 @@ test('ficha materna: atualiza os 7 blocos em transação, audita sem PII e prese
     },
     notificacao: {
       numero: '2026000999',
-      unidadeNotificadoraId: null,
+      unidadeNotificadoraId: 1,
       equipeNotificadora: 'Equipe I',
       dataDiagnostico: '2026-10-01',
       dataNotificacao: '2026-10-02',
     },
     preNatal: {
       realizouPreNatal: true,
-      unidadePreNatalId: null,
+      unidadePreNatalId: 1,
       equipePreNatal: 'Equipe Teste',
       idadeGestacionalDiagnostico: '2_TRIMESTRE',
     },
@@ -704,12 +717,6 @@ test('ficha materna: atualiza os 7 blocos em transação, audita sem PII e prese
       doseUnica: { justificativaLesao: false },
       reiniciado: false,
     },
-    seguimento: {
-      classificacaoTratamento: 'ADEQUADO',
-      vdrlMensal: [
-        { numero: 1, data: '2026-11-01', titulacao: '1:8' },
-      ],
-    },
   }));
 
   assert.equal(patch.status, 200);
@@ -717,13 +724,16 @@ test('ficha materna: atualiza os 7 blocos em transação, audita sem PII e prese
   assert.equal(paciente.dataNascimento, '1997-04-12');
   assert.equal(paciente.endereco.zona, 'URBANA');
   assert.equal(dadosFicha.notificacao.numero, '2026000999');
+  assert.equal(dadosFicha.notificacao.unidadeNotificadoraNome, 'Unidade Fictícia Ativa');
+  assert.equal(dadosFicha.notificacao.equipeNotificadora, 'Equipe I');
   assert.equal(dadosFicha.preNatal.realizouPreNatal, true);
+  assert.equal(dadosFicha.preNatal.unidadePreNatalNome, 'Unidade Fictícia Ativa');
   assert.equal(dadosFicha.preNatal.equipePreNatal, 'Equipe Teste');
   assert.equal(dadosFicha.diagnostico.testeNaoTreponemico.titulacao, '1:16');
   assert.equal(dadosFicha.parceiro.motivoNaoTratar, 'Em busca ativa');
   assert.equal(dadosFicha.tratamento.esquemaPrescrito, '03_DOSES');
-  assert.equal(dadosFicha.seguimento.classificacaoTratamento, 'ADEQUADO');
-  assert.deepEqual(dadosFicha.seguimento.vdrlMensal[0], { numero: 1, data: '2026-11-01', titulacao: '1:8' });
+  assert.equal(dadosFicha.seguimento, undefined);
+  assert.equal(dadosFicha.buscaAtiva, undefined);
 
   // Auditoria registrada sem dados clínicos ou PII
   const evento = pool.state.auditoria.find((a) => a.acao === 'FICHA_MATERNA_ATUALIZADA');
@@ -733,12 +743,12 @@ test('ficha materna: atualiza os 7 blocos em transação, audita sem PII e prese
   assert.equal(JSON.stringify(detalhes).includes('52998224725'), false);
   assert.equal(JSON.stringify(detalhes).includes('1:16'), false);
 
-  // Endpoint legado GET /api/casos/:codigo continua compatível
+  // Endpoint legado GET /api/casos/:codigo continua compatível.
   const legado = await request(app, '/api/casos/VS-0961', { perfil: 'PROFISSIONAL_UNIDADE' });
   assert.equal(legado.status, 200);
   const legadoJson = await legado.json();
   assert.equal(legadoJson.caso.preNatal.realizouPreNatal, 'SIM');
-  assert.equal(legadoJson.caso.seguimento.vdrlMensal[0].data, '01/11/2026');
+  assert.equal(legadoJson.caso.preNatal.unidadeEquipe, '');
 });
 
 test('ficha materna: valida entradas inválidas (400), conflito de CPF (409) e caso inexistente (404)', async () => {
@@ -767,15 +777,46 @@ test('ficha materna: valida entradas inválidas (400), conflito de CPF (409) e c
   assert.equal(dosesRejected.status, 400);
   assert.ok((await dosesRejected.json()).campos['tratamento.doses']);
 
-  const halfVdrl = await request(app, '/api/casos/VS-0962/ficha-materna', jsonOptions('PATCH', {
+  const vdrlRejected = await request(app, '/api/casos/VS-0962/ficha-materna', jsonOptions('PATCH', {
     seguimento: { vdrlMensal: [{ numero: 1, data: '2026-11-01' }] },
   }));
-  assert.equal(halfVdrl.status, 400);
+  assert.equal(vdrlRejected.status, 400);
+  assert.ok((await vdrlRejected.json()).campos.seguimento);
+
+  const buscaRejected = await request(app, '/api/casos/VS-0962/ficha-materna', jsonOptions('PATCH', {
+    buscaAtiva: { necessidadeBuscaAtiva: true },
+  }));
+  assert.equal(buscaRejected.status, 400);
+  assert.ok((await buscaRejected.json()).campos.buscaAtiva);
+
+  const posPartoRejected = await request(app, '/api/casos/VS-0962/ficha-materna', jsonOptions('PATCH', {
+    posParto: { situacao: 'EM_ACOMPANHAMENTO' },
+  }));
+  assert.equal(posPartoRejected.status, 400);
+  assert.ok((await posPartoRejected.json()).campos.posParto);
+
+  const unidadeInexistente = await request(app, '/api/casos/VS-0962/ficha-materna', jsonOptions('PATCH', {
+    notificacao: { unidadeNotificadoraId: 999 },
+  }));
+  assert.equal(unidadeInexistente.status, 400);
+
+  const unidadeInativa = await request(app, '/api/casos/VS-0962/ficha-materna', jsonOptions('PATCH', {
+    preNatal: { unidadePreNatalId: 2 },
+  }));
+  assert.equal(unidadeInativa.status, 400);
 
   const cpfConflict = await request(app, '/api/casos/VS-0962/ficha-materna', jsonOptions('PATCH', {
     paciente: { cpf: '111.444.777-35' },
   }));
   assert.equal(cpfConflict.status, 409);
+
+  const cpfDuplicadoNoCadastro = await request(app, '/api/casos', jsonOptions('POST', {
+    codigo: 'VS-0965', paciente: validPatient,
+  }));
+  assert.equal(cpfDuplicadoNoCadastro.status, 409);
+  const conflito = await cpfDuplicadoNoCadastro.json();
+  assert.deepEqual(Object.keys(conflito), ['erro']);
+  assert.equal(JSON.stringify(conflito).includes('Gestante de teste'), false);
 
   const notFound = await request(app, '/api/casos/VS-9998/ficha-materna', jsonOptions('PATCH', {
     notificacao: { numero: '123' },

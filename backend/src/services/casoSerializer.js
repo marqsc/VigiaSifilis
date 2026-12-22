@@ -257,46 +257,9 @@ function serializeCasoCompleto(caso, acompanhamento = null, doses = [], vdrls = 
   };
 }
 
-function serializeFichaMaterna(caso, acompanhamento = null, doses = [], vdrls = [], contatos = []) {
+function serializeFichaMaterna(caso, acompanhamento = null) {
   const paciente = caso.paciente || {};
   const acomp = acompanhamento || {};
-
-  const dosesFormatted = doses.map((d) => ({
-    id: d.id,
-    acompanhamentoId: d.acompanhamentoId ?? acomp.id ?? null,
-    situacao: d.situacao,
-    dataPrevista: formatDateToIso(d.dataPrevista),
-    dataAplicada: formatDateToIso(d.dataAplicada),
-    dataInterrupcao: formatDateToIso(d.dataInterrupcao),
-    origemInformacao: d.origemInformacao,
-    observacao: d.observacao || null,
-    registradoPor: d.registradoPor || null,
-    criadoEm: d.criadoEm || null,
-    atualizadoEm: d.atualizadoEm || null,
-  }));
-
-  const vdrlMap = new Map();
-  vdrls.forEach((v) => {
-    vdrlMap.set(v.numeroSequencial, v);
-  });
-
-  const vdrlMensal = [1, 2, 3, 4, 5].map((seq) => {
-    const v = vdrlMap.get(seq);
-    return {
-      numero: seq,
-      data: v?.dataExame ? formatDateToIso(v.dataExame) : null,
-      titulacao: v?.titulacao || null,
-    };
-  });
-
-  const historicoContatos = contatos.map((c) => ({
-    id: c.id,
-    data: formatDateToIso(c.dataContato),
-    tipo: c.tipoContato,
-    profissional: c.profissional,
-    resultado: c.resultado,
-    necessidadeContinuar: Boolean(c.necessidadeContinuar),
-  }));
 
   return {
     codigo: caso.codigo,
@@ -322,7 +285,7 @@ function serializeFichaMaterna(caso, acompanhamento = null, doses = [], vdrls = 
     notificacao: {
       numero: caso.numeroNotificacao ?? null,
       unidadeNotificadoraId: caso.unidadeNotificadoraId ?? null,
-      unidadeNotificadoraNome: caso.unidadeNotificadoraNome ?? caso.unidadeNotificadora ?? null,
+      unidadeNotificadoraNome: caso.unidadeNotificadoraNome ?? null,
       unidadeNotificadoraAtiva: caso.unidadeNotificadoraAtiva ?? null,
       equipeNotificadora: caso.equipeNotificadora ?? null,
       dataDiagnostico: formatDateToIso(caso.dataDiagnostico),
@@ -331,9 +294,9 @@ function serializeFichaMaterna(caso, acompanhamento = null, doses = [], vdrls = 
     preNatal: {
       realizouPreNatal: booleanOrNull(acomp.realizouPreNatal),
       unidadePreNatalId: acomp.unidadePreNatalId ?? null,
-      unidadePreNatalNome: acomp.unidadePreNatalNome ?? acomp.unidadeEquipePreNatal ?? null,
+      unidadePreNatalNome: acomp.unidadePreNatalNome ?? null,
       unidadePreNatalAtiva: acomp.unidadePreNatalAtiva ?? null,
-      equipePreNatal: acomp.equipePreNatal ?? acomp.unidadeEquipePreNatal ?? null,
+      equipePreNatal: acomp.equipePreNatal ?? null,
       idadeGestacionalDiagnostico: acomp.idadeGestacionalDiagnostico ?? null,
     },
     diagnostico: {
@@ -364,17 +327,6 @@ function serializeFichaMaterna(caso, acompanhamento = null, doses = [], vdrls = 
       },
       reiniciado: booleanOrNull(acomp.tratamentoReiniciado),
       justificativaReinicio: acomp.justificativaReinicio ?? null,
-      doses: dosesFormatted,
-    },
-    seguimento: {
-      classificacaoTratamento: acomp.classificacaoTratamento ?? null,
-      vdrlMensal,
-    },
-    buscaAtiva: {
-      necessidadeBuscaAtiva: booleanOrNull(acomp.necessidadeBuscaAtiva),
-      pendenciaDescricao: acomp.pendenciaDescricao ?? null,
-      prazoPendencia: acomp.prazoPendencia ?? null,
-      historicoContatos,
     },
   };
 }
