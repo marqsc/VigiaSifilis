@@ -105,6 +105,30 @@ function valorIdadeGestacionalFicha(valor) {
   return rotulos[valor] || 'Não informado';
 }
 
+function rotuloFicha(valor, rotulos) {
+  return rotulos[valor] || 'Não informado';
+}
+
+const ROTULOS_CLASSIFICACAO_FICHA = {
+  PRIMARIA: 'Primária',
+  SECUNDARIA: 'Secundária',
+  TERCIARIA: 'Terciária',
+  LATENTE_RECENTE: 'Latente recente',
+  LATENTE_TARDIA: 'Latente tardia',
+  IGNORADO: 'Ignorado',
+};
+
+const ROTULOS_RESULTADO_FICHA = {
+  REAGENTE: 'Reagente',
+  NAO_REAGENTE: 'Não reagente',
+  NAO_REALIZADO: 'Não realizado',
+};
+
+const ROTULOS_ESQUEMA_FICHA = {
+  DOSE_UNICA: 'Dose única',
+  '03_DOSES': '03 doses',
+};
+
 function fichaSemInformacoesAdicionais(fichaMaterna) {
   const paciente = fichaMaterna?.paciente || {};
   const notificacao = fichaMaterna?.ficha?.notificacao || {};
@@ -130,6 +154,23 @@ function fichaSemInformacoesAdicionais(fichaMaterna) {
     preNatal.unidadePreNatalId,
     preNatal.equipePreNatal,
     preNatal.idadeGestacionalDiagnostico,
+    fichaMaterna?.ficha?.diagnostico?.classificacaoClinica,
+    fichaMaterna?.ficha?.diagnostico?.testeTreponemico?.resultado,
+    fichaMaterna?.ficha?.diagnostico?.testeTreponemico?.tipo,
+    fichaMaterna?.ficha?.diagnostico?.testeTreponemico?.data,
+    fichaMaterna?.ficha?.diagnostico?.testeNaoTreponemico?.resultado,
+    fichaMaterna?.ficha?.diagnostico?.testeNaoTreponemico?.titulacao,
+    fichaMaterna?.ficha?.diagnostico?.testeNaoTreponemico?.data,
+    fichaMaterna?.ficha?.parceiro?.convocado,
+    fichaMaterna?.ficha?.parceiro?.tratado,
+    fichaMaterna?.ficha?.parceiro?.tratadoConcomitante,
+    fichaMaterna?.ficha?.parceiro?.esquemaTratamento,
+    fichaMaterna?.ficha?.parceiro?.motivoNaoTratar,
+    fichaMaterna?.ficha?.tratamento?.esquemaPrescrito,
+    fichaMaterna?.ficha?.tratamento?.medicamento,
+    fichaMaterna?.ficha?.tratamento?.doseUnica?.justificativaLesao,
+    fichaMaterna?.ficha?.tratamento?.reiniciado,
+    fichaMaterna?.ficha?.tratamento?.justificativaReinicio,
   ].some((valor) => valor !== null && valor !== undefined && valor !== '');
 }
 
@@ -601,7 +642,6 @@ export default function CasoDetalhes() {
                   <h3>Identificação e dados sociodemográficos</h3>
                   <div className="info-two-col">
                     <div className="info-field"><span className="info-label">Nome</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.nome)}</span></div>
-                    <div className="info-field"><span className="info-label">CPF</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.cpf)}</span></div>
                     <div className="info-field"><span className="info-label">Data de nascimento</span><span className="info-value">{formatarData(fichaMaterna.paciente?.dataNascimento)}</span></div>
                     <div className="info-field"><span className="info-label">Contato</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.contato)}</span></div>
                     <div className="info-field"><span className="info-label">Nome da mãe</span><span className="info-value">{valorFicha(fichaMaterna.paciente?.nomeMae)}</span></div>
@@ -630,6 +670,41 @@ export default function CasoDetalhes() {
                     <div className="info-field"><span className="info-label">Unidade de pré-natal</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.preNatal?.unidadePreNatalNome)}</span></div>
                     <div className="info-field"><span className="info-label">Equipe de pré-natal</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.preNatal?.equipePreNatal)}</span></div>
                     <div className="info-field"><span className="info-label">Idade gestacional informada</span><span className="info-value">{valorIdadeGestacionalFicha(fichaMaterna.ficha?.preNatal?.idadeGestacionalDiagnostico)}</span></div>
+                  </div>
+                </section>
+
+                <section className="ficha-materna-section">
+                  <h3>Diagnóstico</h3>
+                  <div className="info-two-col">
+                    <div className="info-field"><span className="info-label">Classificação registrada</span><span className="info-value">{rotuloFicha(fichaMaterna.ficha?.diagnostico?.classificacaoClinica, ROTULOS_CLASSIFICACAO_FICHA)}</span></div>
+                    <div className="info-field"><span className="info-label">Resultado do teste treponêmico</span><span className="info-value">{rotuloFicha(fichaMaterna.ficha?.diagnostico?.testeTreponemico?.resultado, ROTULOS_RESULTADO_FICHA)}</span></div>
+                    <div className="info-field"><span className="info-label">Tipo do teste treponêmico</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.diagnostico?.testeTreponemico?.tipo)}</span></div>
+                    <div className="info-field"><span className="info-label">Data do teste treponêmico</span><span className="info-value">{formatarData(fichaMaterna.ficha?.diagnostico?.testeTreponemico?.data)}</span></div>
+                    <div className="info-field"><span className="info-label">Resultado do teste não treponêmico</span><span className="info-value">{rotuloFicha(fichaMaterna.ficha?.diagnostico?.testeNaoTreponemico?.resultado, ROTULOS_RESULTADO_FICHA)}</span></div>
+                    <div className="info-field"><span className="info-label">Titulação informada</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.diagnostico?.testeNaoTreponemico?.titulacao)}</span></div>
+                    <div className="info-field"><span className="info-label">Data do teste não treponêmico</span><span className="info-value">{formatarData(fichaMaterna.ficha?.diagnostico?.testeNaoTreponemico?.data)}</span></div>
+                  </div>
+                </section>
+
+                <section className="ficha-materna-section">
+                  <h3>Parceiro</h3>
+                  <div className="info-two-col">
+                    <div className="info-field"><span className="info-label">Convocado</span><span className="info-value">{valorBooleanoFicha(fichaMaterna.ficha?.parceiro?.convocado)}</span></div>
+                    <div className="info-field"><span className="info-label">Tratado</span><span className="info-value">{valorBooleanoFicha(fichaMaterna.ficha?.parceiro?.tratado)}</span></div>
+                    <div className="info-field"><span className="info-label">Tratado concomitantemente</span><span className="info-value">{valorBooleanoFicha(fichaMaterna.ficha?.parceiro?.tratadoConcomitante)}</span></div>
+                    <div className="info-field"><span className="info-label">Esquema registrado</span><span className="info-value">{rotuloFicha(fichaMaterna.ficha?.parceiro?.esquemaTratamento, ROTULOS_ESQUEMA_FICHA)}</span></div>
+                    <div className="info-field ficha-materna-field--wide"><span className="info-label">Motivo informado para não tratar</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.parceiro?.motivoNaoTratar)}</span></div>
+                  </div>
+                </section>
+
+                <section className="ficha-materna-section">
+                  <h3>Tratamento operacional</h3>
+                  <div className="info-two-col">
+                    <div className="info-field"><span className="info-label">Esquema registrado</span><span className="info-value">{rotuloFicha(fichaMaterna.ficha?.tratamento?.esquemaPrescrito, ROTULOS_ESQUEMA_FICHA)}</span></div>
+                    <div className="info-field"><span className="info-label">Medicamento informado</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.tratamento?.medicamento)}</span></div>
+                    <div className="info-field"><span className="info-label">Justificativa de dose única informada</span><span className="info-value">{valorBooleanoFicha(fichaMaterna.ficha?.tratamento?.doseUnica?.justificativaLesao)}</span></div>
+                    <div className="info-field"><span className="info-label">Tratamento reiniciado</span><span className="info-value">{valorBooleanoFicha(fichaMaterna.ficha?.tratamento?.reiniciado)}</span></div>
+                    <div className="info-field ficha-materna-field--wide"><span className="info-label">Justificativa de reinício informada</span><span className="info-value">{valorFicha(fichaMaterna.ficha?.tratamento?.justificativaReinicio)}</span></div>
                   </div>
                 </section>
               </div>
