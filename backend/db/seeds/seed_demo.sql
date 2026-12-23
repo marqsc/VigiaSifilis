@@ -2,7 +2,7 @@
 -- seed_demo.sql | Massa ficticia integrada para demonstracao
 -- =====================================================================
 -- Use somente em banco de desenvolvimento/demonstracao, nunca em producao.
--- Requer migrations 001 a 008 aplicadas. Nao cria usuarios, senhas ou hashes.
+-- Requer migrations 001 a 009 aplicadas. Nao cria usuarios, senhas ou hashes.
 --
 -- Campos clinicos dos acompanhamentos permanecem NULL. O seguimento usa
 -- somente o marcador textual FICTICIO, nao um resultado clinico. Eventos,

@@ -1,7 +1,8 @@
 const FIELDS = {
   casoId: 'caso_id',
   realizouPreNatal: 'realizou_pre_natal',
-  unidadeEquipePreNatal: 'unidade_equipe_pre_natal',
+  unidadePreNatalId: 'unidade_pre_natal_id',
+  equipePreNatal: 'equipe_pre_natal',
   idadeGestacionalDiagnostico: 'idade_gestacional_diagnostico',
   resultadoTesteTreponemico: 'resultado_teste_treponemico',
   tipoTesteTreponemico: 'tipo_teste_treponemico',
@@ -37,7 +38,12 @@ function toAcompanhamento(row) {
   return Object.fromEntries(Object.entries(FIELDS).map(([modelField, column]) => [
     modelField,
     row[modelField] ?? row[column] ?? null,
-  ]).concat([['id', row.id]]));
+  ]).concat([
+    ['unidadePreNatalNome', row.unidadePreNatalNome ?? null],
+    ['unidadePreNatalAtiva', row.unidadePreNatalAtiva === undefined ? null : Boolean(row.unidadePreNatalAtiva)],
+    ['unidadeEquipePreNatal', row.unidade_equipe_pre_natal ?? row.unidadeEquipePreNatal ?? null],
+    ['id', row.id],
+  ]));
 }
 
 module.exports = {
